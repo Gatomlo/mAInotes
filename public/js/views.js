@@ -75,6 +75,11 @@ function card(n, q) {
   }
   var body = n.type === 'voice' ? (n.transcript || n.content) : n.type === 'image' ? [n.content, n.description].filter(Boolean).join(' — ') : n.content;
   var ex = body ? (norm(q).trim() ? hl(snippet(body, q), q) : linkify(snippet(body, ''))) : '<span class="muted">' + (n.type === 'voice' ? 'Pas encore transcrite.' : n.type === 'image' ? 'Pas encore décrite.' : '') + '</span>';
+  var exBlock = '<div class="exc">' + ex + '</div>';
+  if (n.type === 'text' && !norm(q).trim() && n.content && n.content.indexOf('|') > -1) {
+    var ct = cardTable(n.content, n.id);
+    if (ct) exBlock = (ct.rest ? '<div class="exc exc2">' + linkify(snippet(ct.rest, '')) + '</div>' : '') + ct.html;
+  }
   var foot;
   if (n.status === 'pending' || n.status === 'error') {
     var lbl = n.status === 'error' ? '<span class="chip err">Erreur d\'analyse</span>' : n.pendingReason === 'budget' ? '<span class="chip check">Plafond atteint</span>' : n.pendingReason === 'quota' ? '<span class="chip check">Quota atteint</span>' : '<span class="chip check">À analyser</span>';
@@ -85,7 +90,22 @@ function card(n, q) {
     foot = readChip(n) + (n.type === 'synthesis' ? '<span class="chip">Synthèse</span>' : catChip(n, true)) + tags + (n.enrichment ? '<span class="chip wait" title="Pistes complémentaires">' + I(IC.spark, 12) + 'Pistes</span>' : '') + (end ? '<span class="end">' + end + '</span>' : '');
   }
   return '<div class="card" role="button" tabindex="0" data-a="open" data-id="' + n.id + '" aria-label="Ouvrir : ' + esc(n.title) + '">' + thumbHtml(n) + headLine(n) +
-    '<div class="ttl">' + hl(n.title, q) + '</div>' + todoBar(n) + '<div class="exc">' + ex + '</div>' + (n.links && n.links.length ? linkCard(n.links[0], true) + (n.links.length > 1 ? '<div class="muted" style="font-size:13px">+ ' + plural(n.links.length - 1, 'autre lien', 'autres liens') + '</div>' : '') : '') + matchLabel(n, q) + '<div class="foot">' + foot + '</div></div>';
+    '<div class="ttl">' + hl(n.title, q) + '</div>' + todoBar(n) + exBlock + (n.links && n.links.length ? linkCard(n.links[0], true) + (n.links.length > 1 ? '<div class="muted" style="font-size:13px">+ ' + plural(n.links.length - 1, 'autre lien', 'autres liens') + '</div>' : '') : '') + matchLabel(n, q) + '<div class="foot">' + foot + '</div></div>';
+}
+
+// Miniature d'une note qui contient un tableau : le texte autour (court) puis le tableau lui-même, calculs faits.
+function cardTable(content, id) {
+  var lines = String(content).split('\n'), rows = [], rest = [];
+  for (var i = 0; i < lines.length; i++) {
+    if (TABLE_ROW.test(lines[i])) {
+      var blk = [];
+      while (i < lines.length && TABLE_ROW.test(lines[i])) blk.push(lines[i++]);
+      i--;
+      if (!rows.length) rows = blk; else rest.push(plainText(blk.join('\n')));
+    } else rest.push(lines[i]);
+  }
+  if (!rows.length) return null;
+  return { rest: rest.join('\n').trim(), html: '<div class="ctable">' + tableHtml(rows, id) + '</div>' };
 }
 
 function outboxCard(item) {

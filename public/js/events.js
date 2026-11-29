@@ -374,6 +374,7 @@ function wTableDo(el, fn) {
   if (next) wPlace(next);
   wAfter(tg);
 }
+ACTIONS['wf-pick'] = function (el) { wfPick(+el.dataset.i); };
 ACTIONS['wt-row'] = function (el) { wTableDo(el, function (c) { return wTable.row(c); }); };
 ACTIONS['wt-col'] = function (el) { wTableDo(el, function (c) { return wTable.col(c); }); };
 ACTIONS['wt-delrow'] = function (el) { wTableDo(el, function (c) { return wTable.delRow(c); }); };

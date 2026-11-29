@@ -324,10 +324,52 @@ function wAfter(tg) { var root = wOf(tg); if (!root) return; wEnds(root); wCalc(
 // Barre « tableau » : visible seulement quand le curseur est dans un tableau.
 function wUi(root) { var bar = $('#wtb-' + root.dataset.target); if (bar) bar.hidden = !wCell(root); }
 
+/* ---------- Menu des formules : s'ouvre quand on tape « = » au début d'une cellule ---------- */
+var WF = [
+  ['somme', 'somme(#)', 'Additionne toute la colonne'],
+  ['moyenne', 'moyenne(#)', 'Moyenne de la colonne'],
+  ['min', 'min(#)', 'Plus petite valeur de la colonne'],
+  ['max', 'max(#)', 'Plus grande valeur de la colonne'],
+  ['arrondi', 'arrondi(#2; 2)', 'Arrondit une cellule (2 décimales)'],
+  ['abs', 'abs(#2)', 'Valeur sans le signe − '],
+  ['si', 'si(#2>0; 1; 0)', 'Une valeur ou une autre selon une condition']
+];
+var wfOn = null, wfI = 0, wfItems = [];
+function wfHide() { var m = $('#wfm'); if (m) m.hidden = true; wfOn = null; }
+function wfShow(root, cell) {
+  var txt = cell.textContent.trim();
+  var q = /^=([A-Za-zÀ-ÿ]*)$/.exec(txt);
+  if (!q) { wfHide(); return; }
+  var col = String.fromCharCode(65 + cell.cellIndex), key = q[1].toLowerCase();
+  wfItems = WF.filter(function (f) { return !key || f[0].indexOf(key) === 0; });
+  if (!wfItems.length) { wfHide(); return; }
+  var m = $('#wfm');
+  if (!m) { m = document.createElement('div'); m.id = 'wfm'; m.className = 'wfm'; m.setAttribute('role', 'listbox'); m.setAttribute('aria-label', 'Formules'); document.body.appendChild(m); }
+  wfI = Math.min(wfI, wfItems.length - 1);
+  m.innerHTML = wfItems.map(function (f, i) {
+    var t = f[1].replace(/#/g, col);
+    return '<button type="button" role="option" data-a="wf-pick" data-i="' + i + '" aria-selected="' + (i === wfI) + '"><b>=' + esc(t) + '</b><small>' + esc(f[2]) + '</small></button>';
+  }).join('') + '<div class="wfm-h">Colonnes A, B, C… · lignes 1, 2, 3… (titres = ligne 1)</div>';
+  var r = cell.getBoundingClientRect();
+  m.hidden = false;
+  m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - m.offsetWidth - 8)) + 'px';
+  var below = r.bottom + 4, h = m.offsetHeight;
+  m.style.top = (below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 4) : below) + 'px';
+  wfOn = { root: root, cell: cell, col: col };
+}
+function wfPick(i) {
+  if (!wfOn || !wfItems[i]) return;
+  var c = wfOn.cell, root = wfOn.root, t = wfItems[i][1].replace(/#/g, wfOn.col);
+  c.textContent = '=' + t;
+  wfHide();
+  root.focus(); wPlace(c);
+  wAfter(root.dataset.target);
+}
+
 /* ---------- Événements de l'éditeur ---------- */
 document.addEventListener('mousedown', function (e) {
   // Les boutons de mise en forme ne volent pas le curseur de l'éditeur.
-  if (e.target.closest && e.target.closest('.btools button, .slashm button, .wtbar button') && document.querySelector('.wedit')) e.preventDefault();
+  if (e.target.closest && e.target.closest('.btools button, .slashm button, .wtbar button, .wfm button') && document.querySelector('.wedit')) e.preventDefault();
 });
 document.addEventListener('selectionchange', function () {
   var sel = document.getSelection();
@@ -344,6 +386,7 @@ document.addEventListener('focusin', function (e) {
 });
 document.addEventListener('focusout', function (e) {
   var root = e.target.closest && e.target.closest('.wedit');
+  if (root) wfHide();
   if (root) setTimeout(function () { wCalc(root); wSync(root.dataset.target); }, 0);
 });
 document.addEventListener('input', function (e) {
@@ -363,6 +406,8 @@ document.addEventListener('input', function (e) {
     }
   }
   wEnds(root); wCalc(root); wSync(tg); wUi(root);
+  var wc = wCell(root);
+  if (wc) { wfI = 0; wfShow(root, wc); } else wfHide();
   var m = $('#slashm-' + tg);
   var cur = wBlockOf(root);
   if (m) m.hidden = !(cur && cur.tagName === 'P' && cur.textContent.trim() === '/');
@@ -376,6 +421,11 @@ document.addEventListener('keydown', function (e) {
     if (k === 'b' || k === 'i') { e.preventDefault(); wActs.fmt({ dataset: { id: k } }, tg); return; }
     if (k === 'k') { e.preventDefault(); wActs.fmt({ dataset: { id: 'l' } }, tg); return; }
     if (k === 'enter' && tg === 'ntext') { e.preventDefault(); wSync(tg); addText(); return; }
+  }
+  if (wfOn && $('#wfm') && !$('#wfm').hidden) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); wfI = (wfI + (e.key === 'ArrowDown' ? 1 : wfItems.length - 1)) % wfItems.length; wfShow(wfOn.root, wfOn.cell); return; }
+    if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); wfPick(wfI); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); wfHide(); return; }
   }
   var cell = wCell(root);
   if (cell && e.key === 'Tab') {

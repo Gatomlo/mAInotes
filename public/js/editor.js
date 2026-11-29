@@ -320,7 +320,7 @@ var wActs = {
     wAfter(tg);
   }
 };
-function wAfter(tg) { var root = wOf(tg); if (!root) return; wEnds(root); wCalc(root); wSync(tg); wUi(root); }
+function wAfter(tg) { var root = wOf(tg); if (!root) return; wEnds(root); wCalc(root); wSync(tg); wUi(root); if (typeof scheduleAuto === 'function') scheduleAuto(); }
 // Barre « tableau » : visible seulement quand le curseur est dans un tableau.
 function wUi(root) { var bar = $('#wtb-' + root.dataset.target); if (bar) bar.hidden = !wCell(root); }
 

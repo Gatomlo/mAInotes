@@ -237,7 +237,7 @@ function addImages() {
 }
 
 /* ---------- Détail d'une note ---------- */
-var curId = null, detailSnap = null, detailEdit = false;
+var curId = null, detailSnap = null, detailEdit = false, detailOrig = null, autoP = null, autoAgain = false;
 function curNote() { return noteById(curId); }
 // Une carte s'ouvre en lecture ; « Modifier » passe en édition. Sans mode précisé,
 // une note déjà ouverte garde son mode (mise à jour après analyse, par exemple).
@@ -245,11 +245,13 @@ function openDetail(id, edit) {
   var n = noteById(id);
   if (!n) return;
   if (edit === undefined) edit = modal === 'detail' && curId === id ? detailEdit : false;
+  var wasEdit = modal === 'detail' && curId === id && detailEdit;
   detailEdit = !!edit;
   if (curId !== id) todoOpen = null;
   curId = id;
   modal = 'detail';
   detailSnap = JSON.parse(JSON.stringify(n));
+  if (detailEdit && !wasEdit) detailOrig = JSON.parse(JSON.stringify(n)); // l'état d'avant la modification, pour « Annuler »
   var st = S.settings;
   var media = '';
   if (n.type === 'voice' && n.media.length) media = '<audio controls preload="none" src="api/media/' + n.id + '/' + n.media[0].id + '"></audio>';
@@ -298,7 +300,7 @@ function openDetail(id, edit) {
     (n.status === 'pending' && (n.pendingReason === 'budget' || n.pendingReason === 'config' || n.pendingReason === 'quota') ? '<div class="err">' + esc((n.error || 'Analyse en attente.').replace(/ Nouvel essai.*$/, '')) + (n.retryAt ? ' Nouvel essai automatique à ' + new Date(n.retryAt).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) + '.' : '') + '</div>' : '');
   var classBlock = n.type !== 'synthesis' ? '<div class="ngrid"><div class="nf"><label class="l" for="d-cat">Carnet</label><select id="d-cat" class="field">' + opts + '</select>' + (n.notebookChosen ? '<div class="help"><span>Carnet choisi à la création : l\'IA ne le change pas.</span></div>' : '') + '</div>' +
     '<div class="nf"><label class="l" for="dtagq">Tags</label><div class="sel" id="dsel"></div><div class="cbx"><input id="dtagq" class="field" role="combobox" aria-expanded="false" aria-controls="dtaglist" aria-autocomplete="list" autocomplete="off" placeholder="Rechercher ou créer un tag…"><div class="list2" id="dtaglist" role="listbox" hidden></div></div></div></div>' : '';
-  openSheet('<div class="nbar"><span class="ncrumb"><b>Modification</b></span><button type="button" class="nbtn ghost" data-a="dcancel">Annuler</button><button type="button" class="nbtn primary" data-a="dsave">Terminer</button></div>' +
+  openSheet('<div class="nbar"><span class="ncrumb"><b>Modification</b><span id="dstate" class="dstate" role="status" aria-live="polite">Enregistrement automatique</span></span><button type="button" class="nbtn ghost" data-a="dcancel">Annuler</button><button type="button" class="nbtn primary" data-a="dsave">Terminer</button></div>' +
     (n.trashedAt ? '<div class="banner warn">Cette note est dans la corbeille.<button data-a="restore" data-id="' + n.id + '">Restaurer</button></div>' : '') +
     '<div><label class="sr" for="d-title">Titre</label><input id="d-title" class="ntitle-in" value="' + esc(n.title) + '" maxlength="200" placeholder="Titre de la note"></div>' +
     '<div class="nmeta">' + esc(meta) + '</div>' + statusErr + classBlock +
@@ -501,7 +503,57 @@ function detailPatch() {
   if (v('d-time') !== undefined && v('d-time') !== (n.dueTime || '')) p.dueTime = v('d-time') || null;
   return p;
 }
+// Enregistrement automatique : 1,2 s après la dernière modification, sans quitter la modification.
+var SAVE_TXT = { dirty: 'Modifié…', saving: 'Enregistrement…', fail: 'Non enregistré, nouvel essai…' };
+function setSaveState(k) {
+  var e = $('#dstate');
+  if (!e) return;
+  e.textContent = k === 'ok' ? 'Enregistré à ' + new Date().toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) : SAVE_TXT[k];
+  e.classList.toggle('bad', k === 'fail');
+}
+function scheduleAuto() {
+  if (modal !== 'detail' || !detailEdit) return;
+  setSaveState('dirty');
+  clearTimeout(timers.auto);
+  timers.auto = setTimeout(autoSave, 1200);
+}
+function autoSave() {
+  if (modal !== 'detail' || !detailEdit) return Promise.resolve();
+  if (autoP) { autoAgain = true; return autoP; }
+  var p = detailPatch(), id = curId;
+  if (!Object.keys(p).length) { setSaveState('ok'); return Promise.resolve(); }
+  setSaveState('saving');
+  autoP = api('PATCH', 'notes/' + id, p).then(function (r) {
+    upsertNote(r.note);
+    if (modal === 'detail' && curId === id) detailSnap = JSON.parse(JSON.stringify(r.note));
+    render();
+    setSaveState(autoAgain ? 'dirty' : 'ok');
+  }, function () {
+    setSaveState('fail');
+    clearTimeout(timers.auto);
+    timers.auto = setTimeout(autoSave, 5000);
+  }).then(function () { autoP = null; if (autoAgain) { autoAgain = false; return autoSave(); } });
+  return autoP;
+}
+// Annuler : demande confirmation, puis remet titre, texte, carnet et date comme avant la modification.
+function cancelEdit() {
+  var o = detailOrig, n = curNote(), fields = ['title', 'content', 'transcript', 'description', 'notebookId', 'due', 'dueTime'];
+  var differs = function (cur) { return fields.filter(function (f) { return (cur[f] || '') !== (o[f] || ''); }); };
+  if (!o || !n || (!differs(n).length && !Object.keys(detailPatch()).length)) { openDetail(curId, false); return Promise.resolve(); }
+  if (!confirm('Annuler les modifications ?\n\nLe titre, le texte, le carnet et la date reviendront à leur état d\'avant la modification.')) return Promise.resolve();
+  clearTimeout(timers.auto);
+  var id = curId;
+  return (autoP || Promise.resolve()).then(function () {
+    var cur = noteById(id), back = {};
+    if (cur) differs(cur).forEach(function (f) { back[f] = o[f] === undefined || o[f] === '' ? null : o[f]; });
+    if (!Object.keys(back).length) return null;
+    if ('notebookId' in back) back.locked = !!o.locked;
+    return api('PATCH', 'notes/' + id, back).then(function (r) { upsertNote(r.note); }, fail);
+  }).then(function () { openDetail(id, false); render(); toast('Modifications annulées'); });
+}
 function saveDetail(close) {
+  if (autoP) return autoP.then(function () { return saveDetail(close); });
+  clearTimeout(timers.auto);
   var p = detailPatch();
   var done = function () { if (close) closeModal(); render(); };
   if (!Object.keys(p).length) { done(); return Promise.resolve(true); }
@@ -1000,7 +1052,7 @@ function openTrash() {
 function onSynced() {
   if (modal === 'detail') {
     var n = curNote();
-    var active = document.activeElement && $('#sheet').contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    var active = document.activeElement && $('#sheet').contains(document.activeElement) && (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.isContentEditable);
     if (n && detailSnap && n.updatedAt !== detailSnap.updatedAt && (!detailEdit || (!Object.keys(detailPatch()).length && !active))) openDetail(curId);
   } else if (modal === 'retri-recap') {
     renderRetriRecap();

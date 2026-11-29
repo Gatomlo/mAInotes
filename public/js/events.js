@@ -220,7 +220,7 @@ var ACTIONS = {
 
   dsave: function () { saveDetail(false).then(function (ok) { if (ok) openDetail(curId, false); }); },
   dedit: function () { openDetail(curId, true); },
-  dcancel: function () { openDetail(curId, false); },
+  dcancel: function () { cancelEdit(); },
   dlock: function (el) { var on = el.getAttribute('aria-checked') !== 'true'; el.setAttribute('aria-checked', String(on)); patchNote({ locked: on }); },
   dtag: function (el) { var n = curNote(); patchNote({ tagIds: n.tagIds.filter(function (x) { return x !== el.dataset.id; }) }).then(function () { dtSel(); dtList(false); }); },
   dtpick: function (el) { dtPick(Number(el.dataset.i)); },
@@ -382,6 +382,14 @@ ACTIONS['atodo-add'] = function () {
   renderAddTodos(true);
 };
 ACTIONS['atodo-del'] = function (el) { add.todos = (add.todos || []).filter(function (x, i) { return i !== +el.dataset.id; }); renderAddTodos(); };
+var AUTO_IDS = { 'd-title': 1, 'd-transcript': 1, 'd-description': 1, 'd-content': 1, 'd-cat': 1, 'd-due': 1, 'd-time': 1 };
+function autoWatch(e) {
+  if (modal !== 'detail' || !detailEdit) return;
+  var t = e.target;
+  if ((t.id && AUTO_IDS[t.id]) || (t.closest && t.closest('.wedit'))) scheduleAuto();
+}
+document.addEventListener('input', autoWatch);
+document.addEventListener('change', autoWatch);
 ACTIONS.nmenu = function (el) {
   var m = $('#nmenu');
   if (!m) return;

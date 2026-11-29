@@ -3,6 +3,7 @@
 
 var modal = null, timers = {};
 function openSheet(html, label) {
+  $('#sheet').className = 'sheet';
   $('#sheet').innerHTML = '<div class="grab"></div>' + html;
   $('#sheet').setAttribute('aria-label', label || 'Fenêtre');
   $('#ov').hidden = false;
@@ -255,7 +256,7 @@ function openDetail(id, edit) {
   if (n.type === 'image' && n.media.length) media = '<div class="gallery' + (n.media.length > 1 ? ' multi' : '') + '">' + n.media.map(function (m, i) { return '<button type="button" class="gimg" data-a="zoom" data-src="api/media/' + n.id + '/' + m.id + '" aria-label="Agrandir l\'image' + (n.media.length > 1 ? ' ' + (i + 1) : '') + '"><img alt="" src="api/media/' + n.id + '/' + m.id + '?ai=1"></button>'; }).join('') + '</div>';
   var busy = n.status === 'queued' || n.status === 'analyzing' || n.status === 'uploading';
   var fields = '';
-  if (n.type === 'text' || n.type === 'synthesis') fields += '<div><label class="l" for="d-content">Texte</label>' + (n.type === 'text' ? blocksBar('d-content') : '') + '<textarea id="d-content" class="field" rows="7">' + esc(n.content) + '</textarea>' + (n.type === 'text' ? slashMenu('d-content') : '') + '</div>';
+  if (n.type === 'text' || n.type === 'synthesis') fields += '<div class="nedwrap"><label class="' + (n.type === 'text' ? 'sr' : 'l') + '" for="d-content">Texte</label>' + (n.type === 'text' ? blocksBar('d-content') : '') + '<textarea id="d-content" class="field" rows="7">' + esc(n.content) + '</textarea>' + (n.type === 'text' ? slashMenu('d-content') : '') + '</div>';
   if (n.type === 'voice') fields += '<div><label class="l" for="d-transcript">Transcription</label><textarea id="d-transcript" class="field" rows="6" placeholder="Pas encore transcrite">' + esc(n.transcript) + '</textarea>' + (n.transcript ? '<div class="help">' + I(IC.spark, 14) + '<span>Générée par l\'IA' + (n.provider && n.provider.transcr ? ' (' + PROV[n.provider.transcr] + ')' : '') + (n.lang ? ', langue : ' + esc(n.lang) : '') + '. Modifiable ; l\'audio d\'origine est conservé.</span></div>' : '') + '</div>';
   if (n.type === 'image') {
     fields += '<div><label class="l" for="d-content">Légende</label><textarea id="d-content" class="field" rows="2">' + esc(n.content) + '</textarea></div>';
@@ -289,23 +290,23 @@ function openDetail(id, edit) {
     (n.status === 'pending' && (n.pendingReason === 'budget' || n.pendingReason === 'config' || n.pendingReason === 'quota') ? '<div class="err">' + esc((n.error || 'Analyse en attente.').replace(/ Nouvel essai.*$/, '')) + (n.retryAt ? ' Nouvel essai automatique à ' + new Date(n.retryAt).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) + '.' : '') + '</div>' : '');
   if (!detailEdit) {
     openSheet(readView(n, { meta: meta, banners: banners, media: media, links: linksBlock, analyzeBtns: analyzeBtns, busy: busy }), 'Note');
+    $('#sheet').classList.add('note');
     return;
   }
-  openSheet(shead('Modifier la note') +
-    (n.trashedAt ? '<div class="banner warn">Cette note est dans la corbeille.<button data-a="restore" data-id="' + n.id + '">Restaurer</button></div>' : '') +
-    '<div><label class="l" for="d-title">Titre</label><input id="d-title" class="field" value="' + esc(n.title) + '" maxlength="200"></div>' +
-    '<div class="sub">' + esc(meta) + '</div>' +
-    (busy ? '<div class="status">' + I(IC.spark) + 'Analyse en cours…</div>' : '') +
+  var statusErr = (busy ? '<div class="status">' + I(IC.spark) + 'Analyse en cours…</div>' : '') +
     (n.status === 'error' && n.error ? '<div class="err">' + esc(n.error) + '</div>' : '') +
-    (n.status === 'pending' && (n.pendingReason === 'budget' || n.pendingReason === 'config' || n.pendingReason === 'quota') ? '<div class="err">' + esc((n.error || 'Analyse en attente.').replace(/ Nouvel essai.*$/, '')) + (n.retryAt ? ' Nouvel essai automatique à ' + new Date(n.retryAt).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) + '.' : '') + '</div>' : '') +
+    (n.status === 'pending' && (n.pendingReason === 'budget' || n.pendingReason === 'config' || n.pendingReason === 'quota') ? '<div class="err">' + esc((n.error || 'Analyse en attente.').replace(/ Nouvel essai.*$/, '')) + (n.retryAt ? ' Nouvel essai automatique à ' + new Date(n.retryAt).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) + '.' : '') + '</div>' : '');
+  var classBlock = n.type !== 'synthesis' ? '<div class="ngrid"><div class="nf"><label class="l" for="d-cat">Carnet</label><select id="d-cat" class="field">' + opts + '</select>' + (n.notebookChosen ? '<div class="help"><span>Carnet choisi à la création : l\'IA ne le change pas.</span></div>' : '') + '</div>' +
+    '<div class="nf"><label class="l" for="dtagq">Tags</label><div class="sel" id="dsel"></div><div class="cbx"><input id="dtagq" class="field" role="combobox" aria-expanded="false" aria-controls="dtaglist" aria-autocomplete="list" autocomplete="off" placeholder="Rechercher ou créer un tag…"><div class="list2" id="dtaglist" role="listbox" hidden></div></div></div></div>' : '';
+  openSheet('<div class="nbar"><span class="ncrumb"><b>Modification</b></span><button type="button" class="nbtn ghost" data-a="dcancel">Annuler</button><button type="button" class="nbtn primary" data-a="dsave">Terminer</button></div>' +
+    (n.trashedAt ? '<div class="banner warn">Cette note est dans la corbeille.<button data-a="restore" data-id="' + n.id + '">Restaurer</button></div>' : '') +
+    '<div><label class="sr" for="d-title">Titre</label><input id="d-title" class="ntitle-in" value="' + esc(n.title) + '" maxlength="200" placeholder="Titre de la note"></div>' +
+    '<div class="nmeta">' + esc(meta) + '</div>' + statusErr + classBlock +
     media + fields + (n.type !== 'synthesis' ? mentionPicker() : '') + (n.type === 'text' ? todosHtml(n) : '') +
     (n.type !== 'synthesis' && tasksOn() ? '<div><label class="l" for="d-due">Date limite</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="d-due" class="field" type="date" value="' + esc(n.due || '') + '" style="max-width:200px" aria-label="Date limite"><input id="d-time" class="field" type="time" value="' + esc(n.dueTime || '') + '" style="max-width:140px" aria-label="Heure (facultative)"></div><div class="help"><span>Les tâches de la note héritent de cette date, sauf si elles ont la leur.</span></div></div>' : '') +
-    linksBlock +
-    (n.type !== 'synthesis' ? '<div><label class="l" for="d-cat">Carnet</label><select id="d-cat" class="field">' + opts + '</select>' + (n.notebookChosen ? '<div class="help"><span>Carnet choisi à la création : l\'IA ne le change pas.</span></div>' : '') + '</div>' +
-      '<div><label class="l" for="dtagq">Tags</label><div class="sel" id="dsel"></div><div class="cbx"><input id="dtagq" class="field" role="combobox" aria-expanded="false" aria-controls="dtaglist" aria-autocomplete="list" autocomplete="off" placeholder="Rechercher ou créer un tag…"><div class="list2" id="dtaglist" role="listbox" hidden></div></div></div>' +
-      sugg +
-      '<div class="switch"><div><b>Verrouiller ce classement</b><span>Un re-tri ne le modifiera plus. Toute correction le verrouille.</span></div><button class="sw" role="switch" aria-checked="' + !!n.locked + '" aria-label="Verrouiller ce classement" data-a="dlock"><i></i></button></div>' : '') +
-    '<div class="actions sfoot"><button class="btn" data-a="dcancel">Annuler</button><button class="btn primary" data-a="dsave">Enregistrer</button></div>', 'Modifier la note');
+    linksBlock + sugg +
+    (n.type !== 'synthesis' ? '<div class="switch"><div><b>Verrouiller ce classement</b><span>Un re-tri ne le modifiera plus. Toute correction le verrouille.</span></div><button class="sw" role="switch" aria-checked="' + !!n.locked + '" aria-label="Verrouiller ce classement" data-a="dlock"><i></i></button></div>' : ''), 'Modifier la note');
+  $('#sheet').classList.add('note');
   if (n.type !== 'synthesis') dtSel();
   if (n.type === 'text') wInit('d-content');
 }
@@ -441,13 +442,47 @@ function readView(n, x) {
   var dueChip = n.due && n.type !== 'synthesis' ? '<span class="chip' + (late ? ' late' : '') + '" title="Date limite">' + I('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>', 13) + 'Échéance : ' + esc(n.due === todayStr() ? 'aujourd\'hui' : fmtDay(n.due)) + (n.dueTime ? ' · ' + esc(n.dueTime) : '') + '</span>' : '';
   var sharedChip = shareChip(n);
   var idrow = (classif || dueChip || sharedChip) ? '<div class="idrow">' + shareChipInline(classif, dueChip, sharedChip) + '</div>' : '';
-  return '<div class="shead"><h2 style="overflow-wrap:anywhere">' + esc(n.title) + '</h2>' + xbtn() + '</div>' +
-    '<div class="sub">' + esc(x.meta) + '</div>' + x.banners + idrow + x.media + body + aiNote +
-    propsHtml(n) + readPick(n) + x.links + relatedHtml(n) + backlinksHtml(n) +
+  var ed = canEdit(n) && !n.trashedAt;
+  return noteBar(n, x) +
+    '<h1 class="ntitle">' + esc(n.title) + '</h1>' +
+    '<div class="nmeta">' + esc(x.meta) + '</div>' + idrow + x.banners +
+    propsHtml(n) + x.media + body + aiNote +
+    todosHtml(n) + x.links + relatedHtml(n) + backlinksHtml(n) +
     (x.busy || n.type === 'synthesis' ? '' : enrichHtml(n)) +
     (x.analyzeBtns ? '<div class="actions">' + x.analyzeBtns + '</div>' : '') +
-    todosHtml(n) +
-    readFoot(n, x);
+    (ed ? '<div class="nfoot"><button type="button" class="btn primary" data-a="dedit">' + I(IC.text, 18) + 'Modifier</button></div>' : '');
+}
+
+// Barre du haut : fermer, carnet, partager, menu « ⋯ » (actions rares) et Modifier.
+function noteBar(n, x) {
+  var c = nb(n.notebookId), ed = canEdit(n) && !n.trashedAt, menu = noteMenu(n, x), k = (n.shares || []).length;
+  return '<div class="nbar"><button type="button" class="nico" data-a="close" aria-label="Fermer">' + I(IC.x, 20) + '</button>' +
+    '<span class="ncrumb' + (c ? ' cat-' + c.color : '') + '">' + (c ? '<i class="dot"></i>' + esc(c.name) : esc(TYPE_LABEL[n.type])) + '</span>' +
+    (canShare(n) ? '<button type="button" class="nico' + (k ? ' on' : '') + '" data-a="share-note" data-id="' + n.id + '" aria-label="Partager la note" title="' + (k ? 'Partagée avec ' + plural(k, 'personne', 'personnes') : 'Partager la note') + '">' + I(SHARE_ICON, 20) + '</button>' : '') +
+    (menu ? '<div class="nmw"><button type="button" class="nico" data-a="nmenu" aria-label="Plus d\'actions" aria-haspopup="menu" aria-expanded="false">' + I('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>', 20) + '</button>' + menu + '</div>' : '') +
+    (ed ? '<button type="button" class="nbtn nedit" data-a="dedit" autofocus>' + I(IC.text, 16) + 'Modifier</button>' : '') + '</div>';
+}
+// Actions moins fréquentes, rangées dans le menu « ⋯ » : IA, lecture, verrouillage, corbeille.
+function noteMenu(n, x) {
+  var h = '';
+  var it = function (a, ico, label, id, cls) { return '<button type="button" role="menuitem" data-a="' + a + '" data-id="' + (id === undefined ? n.id : id) + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + I(ico, 18) + label + '</button>'; };
+  if (n.trashedAt) {
+    if (roleOf(n) === 'owner' || canEdit(n)) h += it('purge', TRASH, 'Supprimer définitivement', n.id, 'danger');
+  } else if (canEdit(n)) {
+    var st = S.settings;
+    if (aiOn() && !x.busy && n.type !== 'synthesis' && (n.status === 'ready' || n.type === 'text') && noteText(n).trim()) {
+      h += it('xf-open', IC.spark, 'Transformer avec l\'IA');
+      if (st.trigger.enrich !== 'off') h += it('enrich', IC.search, n.enrichment ? 'Régénérer les pistes' : 'Enrichir cette note');
+    }
+    if (n.type !== 'synthesis') {
+      if (n.read !== 'todo') h += it('dread', IC.bookmark, 'À lire plus tard', 'todo');
+      if (n.read !== 'done') h += it('dread', IC.check, 'Marquer comme lu', 'done');
+      if (n.read) h += it('dread', IC.x, 'Retirer de « À lire »', '');
+      h += it('dlock-note', IC.lock, n.locked ? 'Déverrouiller le classement' : 'Verrouiller le classement');
+    }
+    h += it('del', TRASH, 'Mettre à la corbeille', n.id, 'danger');
+  }
+  return h ? '<div class="nmenu" id="nmenu" role="menu" aria-label="Actions de la note" hidden>' + h + '</div>' : '';
 }
 
 // Seuls les champs modifiés dans le formulaire depuis son ouverture sont envoyés :

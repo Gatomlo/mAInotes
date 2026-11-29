@@ -382,6 +382,27 @@ ACTIONS['atodo-add'] = function () {
   renderAddTodos(true);
 };
 ACTIONS['atodo-del'] = function (el) { add.todos = (add.todos || []).filter(function (x, i) { return i !== +el.dataset.id; }); renderAddTodos(); };
+ACTIONS.nmenu = function (el) {
+  var m = $('#nmenu');
+  if (!m) return;
+  m.hidden = !m.hidden;
+  el.setAttribute('aria-expanded', String(!m.hidden));
+  if (!m.hidden) { var f = $('button', m); if (f) f.focus(); }
+};
+ACTIONS['dlock-note'] = function () {
+  var n = noteById(curId);
+  if (!n) return;
+  patchNote({ locked: !n.locked }).then(function () { openDetail(curId, false); });
+};
+// Le menu « ⋯ » se referme au premier clic ailleurs (ou sur l'une de ses actions).
+document.addEventListener('click', function (e) {
+  var m = $('#nmenu');
+  if (m && !m.hidden && !e.target.closest('[data-a="nmenu"]')) m.hidden = true;
+}, true);
+document.addEventListener('keydown', function (e) {
+  var m = $('#nmenu');
+  if (e.key === 'Escape' && m && !m.hidden) { m.hidden = true; e.stopPropagation(); var b = $('[data-a="nmenu"]'); if (b) b.focus(); }
+}, true);
 ACTIONS['wf-pick'] = function (el) { wfPick(+el.dataset.i); };
 ACTIONS['wt-row'] = function (el) { wTableDo(el, function (c) { return wTable.row(c); }); };
 ACTIONS['wt-col'] = function (el) { wTableDo(el, function (c) { return wTable.col(c); }); };

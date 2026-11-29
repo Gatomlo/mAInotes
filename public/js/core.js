@@ -77,7 +77,8 @@ function noteText(n) { return [n.content, n.transcript, n.description, todosText
 function tasksOn() { return !S.settings || !S.settings.features || S.settings.features.tasks !== false; }
 function aiOn() { return !S.settings || !S.settings.features || S.settings.features.ai !== false; }
 // Mise en forme simple dans le texte d'une note : « # » titre, « - » liste, « > » citation, « --- » séparateur.
-var BLOCK_RE = /^(#{1,3} |[-*] |\d+\. |> |---$)/m;
+var BLOCK_RE = /^(#{1,3} |[-*] |\d+\. |> |---$|\|.*\|[ \t]*$)/m;
+var TABLE_ROW = /^\s*\|.*\|\s*$/;
 // Mise en forme dans une ligne : **gras**, *italique*, ~~barré~~, `code`, [texte](adresse).
 var INLINE_RE = /\*\*[^*\n]+\*\*|~~[^~\n]+~~|`[^`\n]+`|(?:^|[\s(])\*[^*\s][^*\n]*\*(?=$|[\s.,;:!?)])|\[[^\]\n]+\]\(https?:\/\/[^)\s]+\)/m;
 function inlineFmt(text, selfId) {
@@ -99,8 +100,16 @@ function richText(text, selfId) {
   var flush = function () { if (para.length) { out += '<p>' + inlineFmt(para.join('\n'), selfId) + '</p>'; para = []; } };
   var closeList = function () { if (list) { out += '</' + list + '>'; list = ''; } };
   var openList = function (kind) { if (list !== kind) { closeList(); out += '<' + kind + ' class="bul">'; list = kind; } };
-  text.split('\n').forEach(function (line) {
-    var m;
+  var lines = text.split('\n');
+  for (var li = 0; li < lines.length; li++) {
+    var line = lines[li], m;
+    if (TABLE_ROW.test(line)) {
+      var rows = [];
+      while (li < lines.length && TABLE_ROW.test(lines[li])) rows.push(lines[li++]);
+      li--;
+      flush(); closeList(); out += tableHtml(rows, selfId);
+      continue;
+    }
     if ((m = /^(#{1,3}) (.*)$/.exec(line))) { flush(); closeList(); out += '<h3 class="bh bh' + m[1].length + '">' + inlineFmt(m[2], selfId) + '</h3>'; }
     else if ((m = /^[-*] (.*)$/.exec(line))) { flush(); openList('ul'); out += '<li>' + inlineFmt(m[1], selfId) + '</li>'; }
     else if ((m = /^\d+\. (.*)$/.exec(line))) { flush(); openList('ol'); out += '<li>' + inlineFmt(m[1], selfId) + '</li>'; }
@@ -108,9 +117,86 @@ function richText(text, selfId) {
     else if (/^---$/.test(line)) { flush(); closeList(); out += '<hr class="bhr">'; }
     else if (!line.trim()) { flush(); closeList(); }
     else { closeList(); para.push(line); }
-  });
+  }
   flush(); closeList();
   return out;
+}
+
+/* ---------- Tableaux dans le texte d'une note ----------
+   | Date | Achat | Montant |        une ligne par rangée, colonnes séparées par « | »
+   | --- | --- | --- |              (facultatif) la rangée sous les titres
+   | 12/11 | Robinet | 89,90 € |
+   | Total | | =somme(C) |           « = » : calcul automatique. Colonnes A, B, C… ; rangées 1, 2, 3… (titres = rangée 1).
+   Dans un calcul : C (toute la colonne), C2 (une cellule), C2:C5 (une plage), + - * / ( ), somme, moyenne, min, max, arrondi, abs, si. */
+function tableCells(line) {
+  var t = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return t.split('|').map(function (c) { return c.trim(); });
+}
+function tableNum(txt) {
+  var t = String(txt || '').replace(/[\s\u00a0€$£]/g, '').replace(',', '.');
+  return /^[-+]?\d+(\.\d+)?$/.test(t) ? parseFloat(t) : null;
+}
+function tableColName(i) { return String.fromCharCode(65 + i); }
+function fmtTableNum(v, money) {
+  if (v === null || v === undefined) return '#ERR';
+  return Number(v).toLocaleString('fr-BE', { minimumFractionDigits: money || !Number.isInteger(v) ? 2 : 0, maximumFractionDigits: 2 });
+}
+// Évalue les cellules « =… » d'un tableau ; renvoie, par cellule, le texte à afficher.
+function tableEval(grid, hasHead) {
+  var cache = {}, busy = {};
+  var cellAt = function (c, r) { return grid[r] && grid[r][c] !== undefined ? grid[r][c] : ''; }; // r : index de rangée (0 = première)
+  var addr = function (name) { var m = /^([A-Z])(\d+)$/.exec(name); return m ? [m[1].charCodeAt(0) - 65, +m[2] - 1] : null; };
+  function value(c, r) {
+    var txt = cellAt(c, r);
+    if (txt.charAt(0) !== '=') return tableNum(txt);
+    var key = c + ':' + r;
+    if (key in cache) return cache[key];
+    if (busy[key]) return null;
+    busy[key] = true;
+    var res = null;
+    try {
+      var src = txt.slice(1).replace(/(^|[^A-Za-z0-9{])(?:([A-Z])(\d+):([A-Z])(\d+)|([A-Z])(\d+)(?![A-Za-z0-9])|([A-Z])(?![A-Za-z0-9(]))/g, function (m, pre, c1, r1, c2, r2, c3, r3, c4) {
+        var refs = [], i, j;
+        if (c1) {
+          var a = c1.charCodeAt(0) - 65, b = c2.charCodeAt(0) - 65, x = +r1 - 1, y = +r2 - 1;
+          for (i = Math.min(a, b); i <= Math.max(a, b); i++) for (j = Math.min(x, y); j <= Math.max(x, y) && refs.length < 500; j++) refs.push(tableColName(i) + (j + 1));
+          return pre + (refs.length ? refs.map(function (q) { return '{' + q + '}'; }).join(';') : '0');
+        }
+        if (c3) return pre + '{' + c3 + r3 + '}';
+        var col = c4.charCodeAt(0) - 65;
+        for (j = hasHead ? 1 : 0; j < grid.length; j++) if (cellAt(col, j).charAt(0) !== '=' && tableNum(cellAt(col, j)) !== null) refs.push(tableColName(col) + (j + 1));
+        return pre + (refs.length ? refs.map(function (q) { return '{' + q + '}'; }).join(';') : '0');
+      });
+      res = Formula.run(Formula.parse(src), function (name) { var a2 = addr(name); var v = a2 ? value(a2[0], a2[1]) : null; return v === null ? 0 : v; });
+    } catch (e) { res = null; }
+    busy[key] = false;
+    cache[key] = res;
+    return res;
+  }
+  return function (c, r) {
+    var txt = cellAt(c, r);
+    if (txt.charAt(0) !== '=') return null;
+    var v = value(c, r), unit = '';
+    for (var j = 0; j < grid.length; j++) if (/€/.test(cellAt(c, j)) && cellAt(c, j).charAt(0) !== '=') { unit = ' €'; break; }
+    return v === null ? '#ERR' : fmtTableNum(v, !!unit) + unit;
+  };
+}
+function tableHtml(rows, selfId) {
+  var grid = rows.map(tableCells), head = false;
+  // La rangée « --- » sous les titres ne compte pas : les titres sont la rangée 1.
+  if (grid.length > 1 && grid[1].every(function (c) { return /^:?-{2,}:?$/.test(c); })) { head = true; grid.splice(1, 1); }
+  var calc = tableEval(grid, head);
+  var body = '', thead = '';
+  grid.forEach(function (cells, r) {
+    var tag = head && r === 0 ? 'th' : 'td';
+    var tds = cells.map(function (txt, c) {
+      var res = tag === 'td' ? calc(c, r) : null;
+      var num = res !== null || (tag === 'td' && tableNum(txt) !== null);
+      return '<' + tag + (num ? ' class="num"' : '') + (res !== null ? ' title="' + esc(txt) + '"' : '') + '>' + (res !== null ? '<b>' + esc(res) + '</b>' : inlineFmt(txt, selfId)) + '</' + tag + '>';
+    }).join('');
+    if (tag === 'th') thead = '<thead><tr>' + tds + '</tr></thead>'; else body += '<tr>' + tds + '</tr>';
+  });
+  return '<div class="rtable-w"><table class="rtable">' + thead + '<tbody>' + body + '</tbody></table></div>';
 }
 function linksOn() { return !S.settings || !S.settings.features || S.settings.features.links !== false; }
 function templatesOn() { return !S.settings || !S.settings.features || S.settings.features.templates !== false; }

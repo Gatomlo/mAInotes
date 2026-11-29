@@ -176,6 +176,21 @@ var ACTIONS = {
     var m = $('#slashm-' + el.dataset.target); if (m) m.hidden = true;
     applyBlock(ta, el.dataset.id, !!el.dataset.slash);
   },
+  'table-ins': function (el) {
+    var ta = $('#' + el.dataset.target), sm = $('#slashm-' + el.dataset.target);
+    if (sm) sm.hidden = true;
+    if (!ta) return;
+    var v = ta.value, a = ta.selectionStart == null ? v.length : ta.selectionStart, s0 = v.lastIndexOf('\n', a - 1) + 1, e0 = v.indexOf('\n', a);
+    if (e0 < 0) e0 = v.length;
+    if (el.dataset.slash && v.slice(s0, a) === '/') v = v.slice(0, s0) + v.slice(a), a = s0, e0 = v.indexOf('\n', a) < 0 ? v.length : v.indexOf('\n', a);
+    var line = v.slice(v.lastIndexOf('\n', a - 1) + 1, e0);
+    var tpl = '| Date | Achat | Montant |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n| **Total** |  | =somme(C) |\n';
+    var ins = (line.trim() ? '\n\n' : '') + tpl, at = line.trim() ? e0 : v.lastIndexOf('\n', a - 1) + 1;
+    ta.value = v.slice(0, at) + ins + v.slice(at);
+    var caret = at + ins.indexOf('|  |') + 2;
+    ta.focus(); ta.setSelectionRange(caret, caret);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  },
   'mention-open': function (el) {
     if (el && el.dataset && el.dataset.slash) { var ta = $('#' + el.dataset.target), sm = $('#slashm-' + el.dataset.target); if (sm) sm.hidden = true; if (ta) { var v = ta.value, p = ta.selectionStart, s0 = v.lastIndexOf('\n', p - 1) + 1; if (v.slice(s0, p) === '/') { ta.value = v.slice(0, s0) + v.slice(p); ta.setSelectionRange(s0, s0); } } } var b = $('#mbox'); if (!b) return; b.dataset.target = (el && el.dataset && el.dataset.target) || ''; b.hidden = !b.hidden; if (!b.hidden) { mentionList(); $('#mq').focus(); } },
   'mention-ins': function (el) {
@@ -529,6 +544,49 @@ document.addEventListener('keydown', function (e) {
   if (!t || t.tagName !== 'TEXTAREA' || (t.id !== 'd-content' && t.id !== 'ntext') || !(e.ctrlKey || e.metaKey) || e.altKey) return;
   var k = { b: 'b', i: 'i', k: 'l' }[String(e.key).toLowerCase()];
   if (k) { e.preventDefault(); applyInline(t, k); }
+});
+// Tab dans un tableau : passe à la cellule suivante (son contenu est sélectionné) ; après la dernière, ajoute une rangée.
+document.addEventListener('keydown', function (e) {
+  var t = e.target;
+  if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !t || t.tagName !== 'TEXTAREA' || (t.id !== 'd-content' && t.id !== 'ntext')) return;
+  var v = t.value, a = t.selectionStart, s0 = v.lastIndexOf('\n', a - 1) + 1, e0 = v.indexOf('\n', a);
+  if (e0 < 0) e0 = v.length;
+  var line = v.slice(s0, e0);
+  if (!TABLE_ROW.test(line)) return;
+  e.preventDefault();
+  var lastPipe = s0 + line.lastIndexOf('|'), q = v.indexOf('|', t.selectionEnd);
+  if (q < 0 || q >= e0 || q === lastPipe || (q > lastPipe)) {
+    // Fin de rangée : première cellule de la rangée suivante si c'est un tableau, sinon nouvelle rangée.
+    var nl = v.slice(e0 + 1, v.indexOf('\n', e0 + 1) < 0 ? v.length : v.indexOf('\n', e0 + 1));
+    if (e0 < v.length && TABLE_ROW.test(nl) && !tableCells(nl).every(function (c) { return /^:?-{2,}:?$/.test(c); })) { q = e0 + 1 + nl.indexOf('|'); s0 = e0 + 1; e0 = e0 + 1 + nl.length; }
+    else {
+      var ins = '\n|' + tableCells(line).map(function () { return '  |'; }).join('');
+      t.value = v.slice(0, e0) + ins + v.slice(e0);
+      t.setSelectionRange(e0 + 3, e0 + 3);
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+  }
+  var r = v.indexOf('|', q + 1);
+  if (r < 0 || r > e0) r = e0;
+  var cell = v.slice(q + 1, r), lead = cell.length - cell.replace(/^\s+/, '').length, trail = cell.length - cell.replace(/\s+$/, '').length;
+  var from = q + 1 + Math.min(lead, 1), to = cell.trim() ? r - trail : from;
+  t.setSelectionRange(from, to);
+});
+// Entrée au bout d'une rangée de tableau : une nouvelle rangée vide apparaît dessous.
+document.addEventListener('keydown', function (e) {
+  var t = e.target;
+  if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.shiftKey || !t || t.tagName !== 'TEXTAREA' || (t.id !== 'd-content' && t.id !== 'ntext')) return;
+  var v = t.value, a = t.selectionStart, s0 = v.lastIndexOf('\n', a - 1) + 1, e0 = v.indexOf('\n', a);
+  if (e0 < 0) e0 = v.length;
+  var line = v.slice(s0, e0);
+  if (a !== e0 || !TABLE_ROW.test(line) || tableCells(line).every(function (c) { return /^:?-{2,}:?$/.test(c); })) return;
+  e.preventDefault();
+  var ins = '\n|' + tableCells(line).map(function () { return '  |'; }).join('');
+  t.value = v.slice(0, e0) + ins + v.slice(e0);
+  var caret = e0 + 3;
+  t.setSelectionRange(caret, caret);
+  t.dispatchEvent(new Event('input', { bubbles: true }));
 });
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape') { var open = $('.slashm:not([hidden])'); if (open) { open.hidden = true; e.stopPropagation(); } }

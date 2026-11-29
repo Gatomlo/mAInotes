@@ -466,7 +466,7 @@ function blocksBar(target) {
   var btn = function (kind, label, ico, key, extra) { return '<button type="button" data-a="' + (extra || 'blk') + '" data-id="' + kind + '" data-target="' + target + '" aria-label="' + label + '" title="' + label + (key ? ' (' + key + ')' : '') + '"><span class="bi">' + ico + '</span><span class="bt">' + label + '</span></button>'; };
   var inl = INLINES.map(function (b) { return btn(b[0], b[1], b[2], b[3], 'fmt'); }).join('');
   var blk = BLOCKS.map(function (b) { return btn(b[0], b[2], b[3]); }).join('');
-  var rest = (linksOn() ? btn('mention', 'Lier une note', '@', '', 'mention-open') : '') + '<button type="button" class="bprev-t" data-a="bprev" data-target="' + target + '" aria-pressed="' + previewOn() + '" title="Afficher l\'aperçu mis en forme"><span class="bi">👁</span><span class="bt">Aperçu</span></button>';
+  var rest = btn('table', 'Tableau', '▦', '', 'table-ins') + (linksOn() ? btn('mention', 'Lier une note', '@', '', 'mention-open') : '') + '<button type="button" class="bprev-t" data-a="bprev" data-target="' + target + '" aria-pressed="' + previewOn() + '" title="Afficher l\'aperçu mis en forme"><span class="bi">👁</span><span class="bt">Aperçu</span></button>';
   return '<div class="btools" role="toolbar" aria-label="Mise en forme" data-target="' + target + '"><div class="bgrp">' + inl + '</div><div class="bgrp">' + blk + '</div><div class="bgrp">' + rest + '</div></div>';
 }
 function previewOn() { try { var v = localStorage.getItem('mainotes-preview'); return v === null ? window.matchMedia('(min-width:760px)').matches : v === '1'; } catch (e) { return false; } }
@@ -479,7 +479,7 @@ function initPreview(target) {
   box.innerHTML = ta.value.trim() ? previewHtml(ta.value, target === 'd-content' ? curId : null) : '<p class="muted">L\'aperçu apparaît ici.</p>';
 }
 function slashMenu(target) {
-  return '<div class="slashm" id="slashm-' + target + '" hidden role="menu" aria-label="Insérer un bloc">' + BLOCKS.map(function (b) { return '<button type="button" role="menuitem" data-a="blk" data-slash="1" data-id="' + b[0] + '" data-target="' + target + '"><i>' + b[3] + '</i>' + b[2] + '</button>'; }).join('') + (linksOn() ? '<button type="button" role="menuitem" data-a="mention-open" data-slash="1" data-target="' + target + '"><i>@</i>Lier une note</button>' : '') + '</div>' +
+  return '<div class="slashm" id="slashm-' + target + '" hidden role="menu" aria-label="Insérer un bloc">' + BLOCKS.map(function (b) { return '<button type="button" role="menuitem" data-a="blk" data-slash="1" data-id="' + b[0] + '" data-target="' + target + '"><i>' + b[3] + '</i>' + b[2] + '</button>'; }).join('') + '<button type="button" role="menuitem" data-a="table-ins" data-slash="1" data-target="' + target + '"><i>▦</i>Tableau</button>' + (linksOn() ? '<button type="button" role="menuitem" data-a="mention-open" data-slash="1" data-target="' + target + '"><i>@</i>Lier une note</button>' : '') + '</div>' +
     '<div class="readtext rich bprev" id="prev-' + target + '" hidden aria-label="Aperçu"></div>';
 }
 // Applique un bloc sur la ligne du curseur (ou le retire s'il y est déjà).

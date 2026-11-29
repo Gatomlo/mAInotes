@@ -486,6 +486,7 @@ Maquette de référence : `docs/maquette-notion.html` (non reliée au serveur). 
 | F136 | **Ligne de totaux** en bas de la vue tableau, par colonne (somme, moyenne, min, max, nombre), réglée dans les propriétés du carnet. | Should | Codé |
 | F137 | Colonne **Cumul** : somme, moyenne, min, max ou nombre d'une colonne des notes liées par une Relation. Renommer une colonne met à jour les formules et cumuls qui la citent. | Should | Codé |
 | F138 | Bouton « Lier une note » (@) dans la barre de l'éditeur, y compris dans le formulaire de nouvelle note. | Must | Codé |
+| F139 | **Tableaux dans le texte d'une note** : bouton ▦ Tableau (et « / »), rangées `\| a \| b \|`, titres facultatifs, `[[liens]]` et mise en forme dans les cellules. Une cellule `=…` calcule : colonne entière (`=somme(C)`), cellule (`C2`), plage (`C2:C5`), `+ − * /`, somme, moyenne, min, max, arrondi, abs, si. Tab passe à la cellule suivante, Entrée ajoute une rangée ; un `€` dans la colonne affiche le résultat en euros. | Must | Codé (`tableHtml` dans `core.js`, même moteur que F135) |
 
 ### Étape 3 : liens et structure
 

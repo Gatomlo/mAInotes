@@ -766,3 +766,12 @@ body.carmode .sfoot .btn{height:64px!important;min-height:64px!important;font-si
 .pe-sub{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .pe-sub .field{flex:1 1 140px;min-width:0}
 .pk-top{align-self:start;padding-top:10px}
+
+/* Tableaux dans le texte d'une note */
+.rtable-w{overflow-x:auto;margin:0 0 .8em;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.rtable{border-collapse:collapse;width:100%;font-size:14px}
+.rtable th,.rtable td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:pre-wrap}
+.rtable th{background:var(--chip);font-weight:600;color:var(--muted);font-size:13px}
+.rtable tr:last-child td{border-bottom:0}
+.rtable .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rtable td b{font-weight:700}

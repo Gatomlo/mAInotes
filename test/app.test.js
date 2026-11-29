@@ -822,3 +822,45 @@ test('automatismes : ajout à une liste existante (annulable), heure, assignatio
   assert.strictEqual(r.data.note.todos.find((t) => t.text === 'Vérifier le stock').time, '08:15');
   await call('DELETE', 'users/' + carol.id);
 });
+
+test('colonnes Relation, Formule et Cumul : enregistrement, validation, renommage', async () => {
+  const mk = async (props) => call('POST', 'notebooks', { name: 'Budget ' + Math.random(), desc: 'Dépenses', properties: props });
+  assert.strictEqual((await mk([{ name: 'F', type: 'formula', formula: '{Absent} * 2' }])).status, 400, 'colonne inconnue refusée');
+  assert.strictEqual((await mk([{ name: 'F', type: 'formula', formula: '1 +' }])).status, 400, 'syntaxe invalide refusée');
+  assert.strictEqual((await mk([{ name: 'A', type: 'formula', formula: '{B}' }, { name: 'B', type: 'formula', formula: '{A}' }])).status, 400, 'formules circulaires refusées');
+  assert.strictEqual((await mk([{ name: 'T', type: 'text' }, { name: 'F', type: 'formula', formula: '{T} * 2' }])).status, 400, 'colonne non numérique refusée');
+  assert.strictEqual((await mk([{ name: 'C', type: 'rollup', rel: 'Liens', target: 'Prix', fn: 'sum' }])).status, 400, 'cumul sans relation refusé');
+  const r = await mk([
+    { name: 'Prix', type: 'number', agg: 'sum' },
+    { name: 'Qté', type: 'number' },
+    { name: 'Total', type: 'formula', formula: '{Prix} * {Qté}', agg: 'sum' },
+    { name: 'Liens', type: 'relation' },
+    { name: 'Cumul', type: 'rollup', rel: 'Liens', target: 'Prix', fn: 'sum', agg: 'bidon' }
+  ]);
+  assert.strictEqual(r.status, 200);
+  const nbk = r.data.notebook;
+  const [prix, qte, total, liens, cumul] = nbk.properties;
+  assert.strictEqual(prix.agg, 'sum');
+  assert.strictEqual(cumul.agg, undefined, 'total inconnu ignoré');
+  assert.strictEqual(liens.ai, undefined);
+  const a = (await call('POST', 'notes', { type: 'text', content: 'Achat A', notebookId: nbk.id })).data.note;
+  const b = (await call('POST', 'notes', { type: 'text', content: 'Achat B', notebookId: nbk.id })).data.note;
+  const c = (await call('POST', 'notes', { type: 'text', content: 'Achat C', notebookId: nbk.id })).data.note;
+  assert.strictEqual((await call('PATCH', 'notes/' + a.id, { props: { [total.id]: 5 } })).status, 400, 'colonne calculée non modifiable');
+  assert.strictEqual((await call('PATCH', 'notes/' + a.id, { props: { [liens.id]: 'x' } })).status, 400, 'relation : liste attendue');
+  const p = await call('PATCH', 'notes/' + a.id, { props: { [liens.id]: [b.id, c.id, b.id, a.id, 'inconnue'] } });
+  assert.strictEqual(p.status, 200);
+  assert.deepStrictEqual(p.data.note.props[liens.id], [b.id, c.id], 'doublons, soi-même et notes inconnues écartés');
+  const v = await call('PATCH', 'notes/' + a.id, { props: { [liens.id]: [] } });
+  assert.strictEqual(v.data.note.props[liens.id], undefined, 'liste vide : valeur retirée');
+  // Renommer une colonne met à jour les formules qui la citent.
+  const rn = await call('PATCH', 'notebooks/' + nbk.id, { properties: [
+    { id: prix.id, name: 'Prix unitaire', type: 'number' }, { id: qte.id, name: 'Qté', type: 'number' },
+    { id: total.id, name: 'Total', type: 'formula', formula: '{Prix} * {Qté}' },
+    { id: liens.id, name: 'Achats liés', type: 'relation' },
+    { id: cumul.id, name: 'Cumul', type: 'rollup', rel: 'Liens', target: 'Prix unitaire', fn: 'sum' }
+  ] });
+  assert.strictEqual(rn.status, 200);
+  assert.strictEqual(rn.data.notebook.properties[2].formula, '{Prix unitaire} * {Qté}');
+  assert.strictEqual(rn.data.notebook.properties[4].rel, 'Achats liés');
+});

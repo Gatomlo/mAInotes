@@ -55,7 +55,7 @@ function renderAdd() {
   var body = '', go = '';
   if (add.tab === 'text') {
     var tpl = templatesOn() ? '<div class="tpls" role="group" aria-label="Modèles"><span class="l" style="margin:0">Modèle</span>' + TEMPLATES.map(function (t) { return '<button type="button" class="fchip tag" data-a="tpl" data-id="' + t.id + '" aria-pressed="' + (add.tpl === t.id) + '">' + esc(t.name) + '</button>'; }).join('') + '</div>' + (add.todos && add.todos.length ? '<div class="help"><span>' + plural(add.todos.length, 'tâche sera ajoutée', 'tâches seront ajoutées') + ' avec la note (modifiables ensuite).</span></div>' : '') : '';
-    body = tpl + '<div class="addtext"><label class="sr" for="ntext">Votre note</label>' + blocksBar('ntext') + '<textarea id="ntext" class="field big" rows="6" placeholder="Écrivez librement…" autofocus>' + esc(add.text) + '</textarea>' + slashMenu('ntext') + '</div>';
+    body = tpl + '<div class="addtext"><label class="sr" for="ntext">Votre note</label>' + blocksBar('ntext') + '<textarea id="ntext" class="field big" rows="6" placeholder="Écrivez librement…" autofocus>' + esc(add.text) + '</textarea>' + slashMenu('ntext') + '</div>' + mentionPicker();
     go = '<button class="btn primary" data-a="add-text">' + I(IC.check, 20) + 'Enregistrer</button>';
   } else if (add.tab === 'voice') {
     var on = add.rec && add.rec.on;
@@ -298,18 +298,49 @@ function openDetail(id, edit) {
 function propsHtml(n) {
   var c = nb(n.notebookId), ps = nbProps(c);
   if (!ps.length || n.type === 'synthesis') return '';
+  return '<div class="pgrid" id="pgrid"><div class="l" style="grid-column:1/-1;margin:0">Propriétés · ' + esc(c.name) + '</div>' + ps.map(function (p) { return propRow(n, p); }).join('') + '</div>';
+}
+function propRow(n, p) {
   var ro = n.trashedAt ? ' disabled' : '';
-  return '<div class="pgrid"><div class="l" style="grid-column:1/-1;margin:0">Propriétés · ' + esc(c.name) + '</div>' + ps.map(function (p) {
-    var v = propValue(n, p), id = 'pp-' + p.id, at = ' id="' + id + '" class="field pinp" data-nid="' + n.id + '" data-pid="' + p.id + '" data-ptype="' + p.type + '"' + ro;
-    var input;
-    if (p.type === 'select') input = '<select' + at + '><option value="">—</option>' + p.options.map(function (o) { return '<option' + (v === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
-    else if (p.type === 'checkbox') input = '<input' + at.replace('class="field pinp"', 'class="pinp pchk"') + ' type="checkbox"' + (v ? ' checked' : '') + '>';
-    else if (p.type === 'number') input = '<input' + at + ' type="number" step="any" value="' + esc(v) + '">';
-    else if (p.type === 'date') input = '<input' + at + ' type="date" value="' + esc(v) + '">';
-    else if (p.type === 'url') input = '<input' + at + ' type="url" inputmode="url" placeholder="https://…" value="' + esc(v) + '">' + (/^https?:\/\//i.test(v) ? '<a class="pl" href="' + esc(v) + '" target="_blank" rel="noopener noreferrer">Ouvrir</a>' : '');
-    else input = '<input' + at + ' maxlength="500" value="' + esc(v) + '">';
-    return '<label class="pk" for="' + id + '">' + esc(p.name) + (n.propsAi && n.propsAi[p.id] ? ' <span class="aimark" title="Proposé par l\'IA, modifiable">' + I(IC.spark, 12) + '</span>' : '') + '</label><div class="pv-in">' + input + '</div>';
-  }).join('') + '</div>';
+  var v = propValue(n, p), id = 'pp-' + p.id, at = ' id="' + id + '" class="field pinp" data-nid="' + n.id + '" data-pid="' + p.id + '" data-ptype="' + p.type + '"' + ro;
+  var input;
+  if (p.type === 'select') input = '<select' + at + '><option value="">—</option>' + p.options.map(function (o) { return '<option' + (v === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+  else if (p.type === 'checkbox') input = '<input' + at.replace('class="field pinp"', 'class="pinp pchk"') + ' type="checkbox"' + (v ? ' checked' : '') + '>';
+  else if (p.type === 'number') input = '<input' + at + ' type="number" step="any" value="' + esc(v) + '">';
+  else if (p.type === 'date') input = '<input' + at + ' type="date" value="' + esc(v) + '">';
+  else if (p.type === 'url') input = '<input' + at + ' type="url" inputmode="url" placeholder="https://…" value="' + esc(v) + '">' + (/^https?:\/\//i.test(v) ? '<a class="pl" href="' + esc(v) + '" target="_blank" rel="noopener noreferrer">Ouvrir</a>' : '');
+  else if (CALC[p.type]) input = '<output class="pcalc" data-pid="' + p.id + '" title="' + esc(p.type === 'formula' ? '= ' + p.formula : 'Cumul via « ' + p.rel + ' »') + '">' + esc(fmtNum(v)) + '</output>';
+  else if (p.type === 'relation') input = relEditor(n, p);
+  else input = '<input' + at + ' maxlength="500" value="' + esc(v) + '">';
+  var label = p.type === 'relation' || CALC[p.type] ? '<span class="pk' + (p.type === 'relation' ? ' pk-top' : '') + '">' + esc(p.name) + '</span>' : '<label class="pk" for="' + id + '">' + esc(p.name) + (n.propsAi && n.propsAi[p.id] ? ' <span class="aimark" title="Proposé par l\'IA, modifiable">' + I(IC.spark, 12) + '</span>' : '') + '</label>';
+  return label + '<div class="pv-in' + (p.type === 'relation' ? ' pv-rel' : '') + '">' + input + '</div>';
+}
+// Colonne Relation : notes liées (ouvrir / retirer) et bouton pour en ajouter.
+function relEditor(n, p) {
+  var ro = n.trashedAt || !canEdit(n);
+  var chips = relNotes(n, p).map(function (x) {
+    return '<span class="rchip"><button type="button" class="mention" data-a="open" data-id="' + x.id + '" title="Ouvrir la note">' + esc(x.title) + '</button>' +
+      (ro ? '' : '<button type="button" class="iconbtn" data-a="rel-unlink" data-nid="' + n.id + '" data-pid="' + p.id + '" data-id="' + x.id + '" aria-label="Retirer le lien : ' + esc(x.title) + '">' + I(IC.x, 14) + '</button>') + '</span>';
+  }).join('');
+  return '<div class="rbox">' + (chips || '<span class="muted">Aucune note liée</span>') +
+    (ro ? '' : '<button type="button" class="btn ghost rbtn-add" data-a="rel-open" data-nid="' + n.id + '" data-pid="' + p.id + '">+ Lier une note</button>' +
+      '<div class="rpick" hidden><input class="field rq" data-nid="' + n.id + '" data-pid="' + p.id + '" autocomplete="off" placeholder="Rechercher la note à lier…" aria-label="Rechercher la note à lier"><div class="mlist"></div></div>') + '</div>';
+}
+function relPickList(box) {
+  var inp = $('.rq', box), n = noteById(inp.dataset.nid), p = nbProps(nb(n.notebookId)).filter(function (x) { return x.id === inp.dataset.pid; })[0];
+  if (!p) return;
+  var q = norm(inp.value).trim(), have = (n.props && n.props[p.id]) || [];
+  var list = live().filter(function (x) { return x.id !== n.id && x.type !== 'synthesis' && x.title && have.indexOf(x.id) < 0 && (!q || norm(x.title).indexOf(q) > -1); }).slice(0, 6);
+  $('.mlist', box).innerHTML = list.length ? list.map(function (x) { return '<button type="button" data-a="rel-pick" data-nid="' + n.id + '" data-pid="' + p.id + '" data-id="' + x.id + '">' + esc(x.title) + '</button>'; }).join('') : '<div class="none muted">Aucune note trouvée</div>';
+}
+// Après une modification de propriété : recalcule les colonnes calculées sans toucher aux champs en cours de saisie.
+function refreshProps(n, op) {
+  if (modal !== 'detail' || curId !== n.id || detailEdit) return;
+  var g = $('#pgrid');
+  if (!g) return;
+  var ps = nbProps(nb(n.notebookId));
+  if (op && op.full) { var tmp = document.createElement('div'); tmp.innerHTML = propsHtml(n); if (tmp.firstChild) g.parentNode.replaceChild(tmp.firstChild, g); return; }
+  $$('.pcalc', g).forEach(function (o) { var p = ps.filter(function (x) { return x.id === o.dataset.pid; })[0]; if (p) o.textContent = fmtNum(propValue(n, p)); });
 }
 // Notes proches proposées par l'IA pendant le classement : un clic pour citer, un pour ignorer.
 function relatedHtml(n) {
@@ -331,7 +362,7 @@ function mentionPicker() {
   return '<div><div id="mbox" hidden><input id="mq" class="field" autocomplete="off" placeholder="Rechercher la note à citer…" aria-label="Rechercher la note à citer"><div id="mlist" class="mlist"></div></div></div>';
 }
 function mentionList() {
-  var q = norm($('#mq').value).trim(), self = curId;
+  var q = norm($('#mq').value).trim(), self = ($('#mbox').dataset.target || '') === 'ntext' ? null : curId;
   var list = live().filter(function (n) { return n.id !== self && n.type !== 'synthesis' && n.title && (!q || norm(n.title).indexOf(q) > -1); }).slice(0, 6);
   $('#mlist').innerHTML = list.length ? list.map(function (n) { return '<button type="button" data-a="mention-ins" data-id="' + n.id + '">' + esc(n.title) + '</button>'; }).join('') : '<div class="none muted">Aucune note trouvée</div>';
 }
@@ -435,7 +466,7 @@ function blocksBar(target) {
   var btn = function (kind, label, ico, key, extra) { return '<button type="button" data-a="' + (extra || 'blk') + '" data-id="' + kind + '" data-target="' + target + '" aria-label="' + label + '" title="' + label + (key ? ' (' + key + ')' : '') + '"><span class="bi">' + ico + '</span><span class="bt">' + label + '</span></button>'; };
   var inl = INLINES.map(function (b) { return btn(b[0], b[1], b[2], b[3], 'fmt'); }).join('');
   var blk = BLOCKS.map(function (b) { return btn(b[0], b[2], b[3]); }).join('');
-  var rest = (linksOn() && target !== 'ntext' ? btn('mention', 'Lier une note', '@', '', 'mention-open') : '') + '<button type="button" class="bprev-t" data-a="bprev" data-target="' + target + '" aria-pressed="' + previewOn() + '" title="Afficher l\'aperçu mis en forme"><span class="bi">👁</span><span class="bt">Aperçu</span></button>';
+  var rest = (linksOn() ? btn('mention', 'Lier une note', '@', '', 'mention-open') : '') + '<button type="button" class="bprev-t" data-a="bprev" data-target="' + target + '" aria-pressed="' + previewOn() + '" title="Afficher l\'aperçu mis en forme"><span class="bi">👁</span><span class="bt">Aperçu</span></button>';
   return '<div class="btools" role="toolbar" aria-label="Mise en forme" data-target="' + target + '"><div class="bgrp">' + inl + '</div><div class="bgrp">' + blk + '</div><div class="bgrp">' + rest + '</div></div>';
 }
 function previewOn() { try { var v = localStorage.getItem('mainotes-preview'); return v === null ? window.matchMedia('(min-width:760px)').matches : v === '1'; } catch (e) { return false; } }
@@ -448,7 +479,7 @@ function initPreview(target) {
   box.innerHTML = ta.value.trim() ? previewHtml(ta.value, target === 'd-content' ? curId : null) : '<p class="muted">L\'aperçu apparaît ici.</p>';
 }
 function slashMenu(target) {
-  return '<div class="slashm" id="slashm-' + target + '" hidden role="menu" aria-label="Insérer un bloc">' + BLOCKS.map(function (b) { return '<button type="button" role="menuitem" data-a="blk" data-slash="1" data-id="' + b[0] + '" data-target="' + target + '"><i>' + b[3] + '</i>' + b[2] + '</button>'; }).join('') + (linksOn() && target !== 'ntext' ? '<button type="button" role="menuitem" data-a="mention-open" data-slash="1" data-target="' + target + '"><i>@</i>Lier une note</button>' : '') + '</div>' +
+  return '<div class="slashm" id="slashm-' + target + '" hidden role="menu" aria-label="Insérer un bloc">' + BLOCKS.map(function (b) { return '<button type="button" role="menuitem" data-a="blk" data-slash="1" data-id="' + b[0] + '" data-target="' + target + '"><i>' + b[3] + '</i>' + b[2] + '</button>'; }).join('') + (linksOn() ? '<button type="button" role="menuitem" data-a="mention-open" data-slash="1" data-target="' + target + '"><i>@</i>Lier une note</button>' : '') + '</div>' +
     '<div class="readtext rich bprev" id="prev-' + target + '" hidden aria-label="Aperçu"></div>';
 }
 // Applique un bloc sur la ligne du curseur (ou le retire s'il y est déjà).
@@ -627,16 +658,32 @@ function openNotebook(id) {
         '<button class="btn primary" data-a="csave">Enregistrer</button>'
       : '<button class="btn" data-a="close">Annuler</button><button class="btn primary" data-a="csave">Créer le carnet</button>') + '</div>', 'Carnet');
 }
-var PTYPES = [['text', 'Texte'], ['number', 'Nombre'], ['date', 'Date'], ['select', 'Sélection'], ['checkbox', 'Case à cocher'], ['url', 'Lien (URL)']];
+var PTYPES = [['text', 'Texte'], ['number', 'Nombre'], ['date', 'Date'], ['select', 'Sélection'], ['checkbox', 'Case à cocher'], ['url', 'Lien (URL)'], ['relation', 'Relation (notes liées)'], ['formula', 'Formule (calcul)'], ['rollup', 'Cumul des notes liées']];
+var FN_OPTS = [['sum', 'Somme'], ['avg', 'Moyenne'], ['min', 'Minimum'], ['max', 'Maximum'], ['count', 'Nombre']];
 function propsEditor() {
+  var sel = function (cls, label, list, cur, empty) {
+    return '<select class="field ' + cls + '" aria-label="' + label + '">' + (empty ? '<option value="">' + empty + '</option>' : '') + list.map(function (t) { return '<option value="' + t[0] + '"' + (cur === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select>';
+  };
   var rows = ce.props.map(function (p, i) {
+    var extra = '';
+    if (p.type === 'select') extra = '<input class="field pe-opts" placeholder="Options séparées par des virgules (ex. À lire, En cours, Lu)" aria-label="Options" value="' + esc((p.options || []).join(', ')) + '">';
+    else if (p.type === 'formula') extra = '<input class="field pe-formula" maxlength="300" placeholder="ex. {Prix} * {Quantité}" aria-label="Formule" value="' + esc(p.formula || '') + '"><div class="help pe-full"><span>Colonnes entre accolades. Opérations : + − × ÷ % et parenthèses ; fonctions somme(a; b), moyenne, min, max, arrondi(x; 2), abs, si(a &gt; b; oui; non).</span></div>';
+    else if (p.type === 'rollup') {
+      var rels = ce.props.filter(function (q) { return q.type === 'relation' && q.name.trim(); }).map(function (q) { return [q.name.trim(), q.name.trim()]; });
+      extra = '<div class="pe-full pe-sub">' + sel('pe-rel', 'Colonne Relation', rels, p.rel, rels.length ? '' : 'Ajoutez d\'abord une colonne Relation') +
+        sel('pe-fn', 'Calcul', FN_OPTS, p.fn || 'sum') +
+        '<input class="field pe-target" maxlength="30" list="pe-targets" placeholder="Colonne à cumuler dans ces notes" aria-label="Colonne à cumuler" value="' + esc(p.target || '') + '"></div>';
+    }
+    var agg = ['number', 'formula', 'rollup'].indexOf(p.type) > -1 ? '<div class="pe-full pe-sub"><span class="muted">Total en bas du tableau</span>' + sel('pe-agg', 'Total en bas du tableau', [['sum', 'Somme'], ['avg', 'Moyenne'], ['min', 'Minimum'], ['max', 'Maximum'], ['count', 'Nombre']], p.agg || '', 'Aucun') + '</div>' : '';
+    var aiw = ['relation', 'formula', 'rollup'].indexOf(p.type) > -1 ? '' : '<label class="pe-aiw" title="L\'IA propose la valeur à l\'analyse de la note"><input type="checkbox" class="pe-ai"' + (p.ai ? ' checked' : '') + '>' + I(IC.spark, 14) + 'IA</label>';
     return '<div class="pe-row" data-i="' + i + '"><input class="field pe-name" maxlength="30" placeholder="Nom" aria-label="Nom de la propriété" value="' + esc(p.name) + '">' +
-      '<select class="field pe-type" aria-label="Type">' + PTYPES.map(function (t) { return '<option value="' + t[0] + '"' + (p.type === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select>' +
-      '<label class="pe-aiw" title="L\'IA propose la valeur à l\'analyse de la note"><input type="checkbox" class="pe-ai"' + (p.ai ? ' checked' : '') + '>' + I(IC.spark, 14) + 'IA</label>' +
-      '<button type="button" class="iconbtn" data-a="pe-del" data-id="' + i + '" aria-label="Supprimer la propriété">' + I(IC.x, 18) + '</button>' +
-      (p.type === 'select' ? '<input class="field pe-opts" placeholder="Options séparées par des virgules (ex. À lire, En cours, Lu)" aria-label="Options" value="' + esc((p.options || []).join(', ')) + '">' : '') + '</div>';
+      sel('pe-type', 'Type', PTYPES, p.type) + aiw +
+      '<button type="button" class="iconbtn" data-a="pe-del" data-id="' + i + '" aria-label="Supprimer la propriété">' + I(IC.x, 18) + '</button>' + extra + agg + '</div>';
   }).join('');
-  return '<div><div class="l">Propriétés</div>' + (rows || '<p class="muted" style="margin:0 0 6px">Aucune. Les propriétés (statut, échéance, note…) alimentent les vues Tableau, Kanban et Calendrier.</p>') +
+  var names = {};
+  live().forEach(function (n) { nbProps(nb(n.notebookId)).forEach(function (q) { if (q.type === 'number' || q.type === 'formula' || q.type === 'rollup' || q.type === 'checkbox') names[q.name] = 1; }); });
+  var dl = '<datalist id="pe-targets">' + Object.keys(names).map(function (k) { return '<option value="' + esc(k) + '">'; }).join('') + '</datalist>';
+  return '<div><div class="l">Propriétés</div>' + (rows || '<p class="muted" style="margin:0 0 6px">Aucune. Les propriétés (statut, échéance, note, prix…) alimentent les vues Tableau, Kanban et Calendrier. Une colonne Relation relie plusieurs notes ; une Formule ou un Cumul calcule à partir des autres colonnes.</p>') + dl +
     '<div class="actions"><button type="button" class="btn" data-a="pe-add"' + (ce.props.length >= 12 ? ' disabled' : '') + '>+ Ajouter une propriété</button></div></div>';
 }
 // Relit le formulaire des propriétés avant de le redessiner ou de l'enregistrer.
@@ -646,16 +693,25 @@ function peSync() {
     if (!p) return;
     p.name = $('.pe-name', row).value;
     p.type = $('.pe-type', row).value;
-    p.ai = $('.pe-ai', row).checked;
+    var ai = $('.pe-ai', row);
+    p.ai = ai ? ai.checked : false;
     var o = $('.pe-opts', row);
     if (p.type === 'select') p.options = o ? o.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean) : (p.options || []);
     else delete p.options;
+    var f = $('.pe-formula', row);
+    if (p.type === 'formula') p.formula = f ? f.value : (p.formula || ''); else delete p.formula;
+    if (p.type === 'rollup') {
+      var rl = $('.pe-rel', row), fn = $('.pe-fn', row), tg = $('.pe-target', row);
+      p.rel = rl ? rl.value : (p.rel || ''); p.fn = fn ? fn.value : (p.fn || 'sum'); p.target = tg ? tg.value : (p.target || '');
+    } else { delete p.rel; delete p.fn; delete p.target; }
+    var ag = $('.pe-agg', row);
+    if (['number', 'formula', 'rollup'].indexOf(p.type) > -1) p.agg = ag ? ag.value : (p.agg || ''); else delete p.agg;
   });
 }
 function peRender() { var e = $('#peditor'); if (e) e.innerHTML = propsEditor(); }
 function saveNotebook() {
   var body = { name: $('#cname').value.trim(), desc: $('#cdesc').value.trim(), color: ce.color };
-  if (propsOn()) { peSync(); body.properties = ce.props.map(function (p) { var o = { id: p.id, name: p.name.trim(), type: p.type, ai: !!p.ai }; if (p.type === 'select') o.options = p.options || []; return o; }); }
+  if (propsOn()) { peSync(); body.properties = ce.props.map(function (p) { var o = { id: p.id, name: p.name.trim(), type: p.type, ai: !!p.ai }; if (p.type === 'select') o.options = p.options || []; if (p.type === 'formula') o.formula = p.formula; if (p.type === 'rollup') { o.rel = p.rel; o.fn = p.fn; o.target = p.target; } if (p.agg) o.agg = p.agg; return o; }); }
   var p = ce.id ? api('PATCH', 'notebooks/' + ce.id, body) : api('POST', 'notebooks', body);
   p.then(function () { closeModal(); return sync(); }).then(function () { askRetri(ce && ce.id ? 'Carnet enregistré.' : 'Carnet créé.'); }, function (e) { var el = $('#cerr'); if (el) { el.textContent = e.message; el.hidden = false; } });
 }

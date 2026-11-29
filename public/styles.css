@@ -747,3 +747,22 @@ body.carmode .sfoot .btn{height:64px!important;min-height:64px!important;font-si
 .rawbox summary{cursor:pointer;font-size:13px;color:var(--muted)}
 .rawbox .readtext{margin-top:8px}
 .rawbox .actions{margin-top:10px}
+
+/* Colonnes Relation, Formule, Cumul et ligne de totaux */
+.pv-rel{align-items:flex-start}
+.rbox{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;flex:1;min-width:0}
+.rchip{display:inline-flex;align-items:center;gap:2px}
+.rchip .iconbtn{width:32px;height:32px;min-width:32px}
+.rbtn-add{min-height:40px;padding:0 12px}
+.rpick{flex:1 1 100%;display:flex;flex-direction:column;gap:6px}
+.rpick[hidden]{display:none}
+.pcalc{font-weight:700;font-variant-numeric:tabular-nums}
+.ptable td.num,.ptable tfoot td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ptable tfoot td{border-top:2px solid var(--line);border-bottom:0;background:var(--chip);font-size:13px}
+.ptable tfoot small{color:var(--muted);margin-right:4px}
+.ptable td .mention{margin:2px 4px 2px 0}
+.pe-row .pe-full{flex:1 1 100%}
+.pe-row .pe-formula{flex:1 1 100%}
+.pe-sub{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pe-sub .field{flex:1 1 140px;min-width:0}
+.pk-top{align-self:start;padding-top:10px}

@@ -131,7 +131,9 @@ function mentionify(html, selfId) {
 function backlinks(n) {
   if (!linksOn() || !n.title) return [];
   var key = '[[' + norm(n.title).trim() + ']]';
-  return live().filter(function (x) { return x.id !== n.id && norm(noteText(x)).indexOf(key) > -1; });
+  return live().filter(function (x) {
+    return x.id !== n.id && (norm(noteText(x)).indexOf(key) > -1 || Object.keys(x.props || {}).some(function (k) { return Array.isArray(x.props[k]) && x.props[k].indexOf(n.id) > -1; }));
+  });
 }
 function propsOn() { return !S.settings || !S.settings.features || S.settings.features.props !== false; }
 function viewsOn() { return !S.settings || !S.settings.features || S.settings.features.views !== false; }
@@ -140,9 +142,53 @@ function nbProps(c) { return propsOn() && c && c.properties ? c.properties : [];
 // Vue choisie pour un carnet (tableau, kanban, calendrier), gardée sur cet appareil.
 function nbViewGet(id) { try { return JSON.parse(localStorage.getItem('mainotes-nbview') || '{}')[id] || null; } catch (e) { return null; } }
 function nbViewSet(id, v) { try { var o = JSON.parse(localStorage.getItem('mainotes-nbview') || '{}'); if (v) o[id] = v; else delete o[id]; localStorage.setItem('mainotes-nbview', JSON.stringify(o)); } catch (e) { /* rien */ } }
-function propValue(n, p) { var v = n.props ? n.props[p.id] : undefined; return v === undefined || v === null ? '' : v; }
+var CALC = { formula: 1, rollup: 1 };
+var AGG_LABEL = { sum: 'Somme', avg: 'Moyenne', min: 'Min', max: 'Max', count: 'Nombre' };
+var formulaTrees = {};
+function formulaTree(src) {
+  if (!(src in formulaTrees)) { try { formulaTrees[src] = Formula.parse(src); } catch (e) { formulaTrees[src] = null; } }
+  return formulaTrees[src];
+}
+function propByName(ps, name) { var k = String(name || '').trim().toLowerCase(); return ps.filter(function (p) { return p.name.toLowerCase() === k; })[0] || null; }
+// Notes liées (colonne Relation) : seulement celles que l'on peut lire et qui ne sont pas à la corbeille.
+function relNotes(n, p) { var v = n.props ? n.props[p.id] : null; return Array.isArray(v) ? v.map(noteById).filter(function (x) { return x && !x.trashedAt; }) : []; }
+// Valeur numérique d'une colonne pour une note (calculs compris) ; null si la colonne est vide.
+function propNum(n, p, depth) {
+  depth = depth || 0;
+  if (depth > 6) return null; // garde-fou : cumuls qui se citent en boucle
+  var v = n.props ? n.props[p.id] : undefined;
+  if (p.type === 'number') return typeof v === 'number' ? v : null;
+  if (p.type === 'checkbox') return v ? 1 : 0;
+  if (p.type === 'relation') return relNotes(n, p).length;
+  var ps = nbProps(nb(n.notebookId));
+  if (p.type === 'formula') {
+    var tree = formulaTree(p.formula || '');
+    if (!tree) return null;
+    return Formula.run(tree, function (name) { var q = propByName(ps, name); var x = q && q.id !== p.id ? propNum(n, q, depth + 1) : null; return x === null ? 0 : x; });
+  }
+  if (p.type === 'rollup') {
+    var rel = propByName(ps, p.rel);
+    if (!rel || rel.type !== 'relation') return null;
+    var nums = [];
+    relNotes(n, rel).forEach(function (m) {
+      if (!p.target) { nums.push(1); return; }
+      var q = propByName(nbProps(nb(m.notebookId)), p.target);
+      var x = q && q.type !== 'select' ? propNum(m, q, depth + 1) : null;
+      if (x !== null) nums.push(x);
+    });
+    return Formula.aggregate(p.fn || 'sum', nums);
+  }
+  return null;
+}
+function fmtNum(v) { return v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('fr-BE', { maximumFractionDigits: 2 }); }
+function propValue(n, p) {
+  if (CALC[p.type]) { var c = propNum(n, p); return c === null ? '' : c; }
+  var v = n.props ? n.props[p.id] : undefined; return v === undefined || v === null ? '' : v;
+}
 function propShow(p, v) {
   if (v === '' || v === undefined) return '';
+  if (CALC[p.type]) return fmtNum(v);
+  if (p.type === 'relation') return Array.isArray(v) ? String(v.length) : '';
   if (p.type === 'date') return fmtDay(v);
   if (p.type === 'checkbox') return v ? '✓' : '';
   if (p.type === 'url') return String(v).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
@@ -362,7 +408,7 @@ function opApply(op, n) {
     Object.keys(op.props).forEach(function (k) {
       var v = op.props[k];
       delete n.propsAi[k];
-      if (v === null || v === '' || v === false) delete n.props[k]; else n.props[k] = v;
+      if (v === null || v === '' || v === false || (Array.isArray(v) && !v.length)) delete n.props[k]; else n.props[k] = v;
     });
   }
 }
@@ -375,6 +421,7 @@ function queueOp(op) {
   if (n) opApply(op, n);
   saveCache();
   if (n && typeof refreshTodos === 'function') refreshTodos(n);
+  if (n && op.kind === 'props' && typeof refreshProps === 'function') refreshProps(n, op);
   render();
   flushOps();
 }

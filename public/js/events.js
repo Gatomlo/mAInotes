@@ -177,9 +177,9 @@ var ACTIONS = {
     applyBlock(ta, el.dataset.id, !!el.dataset.slash);
   },
   'mention-open': function (el) {
-    if (el && el.dataset && el.dataset.slash) { var ta = $('#' + el.dataset.target), sm = $('#slashm-' + el.dataset.target); if (sm) sm.hidden = true; if (ta) { var v = ta.value, p = ta.selectionStart, s0 = v.lastIndexOf('\n', p - 1) + 1; if (v.slice(s0, p) === '/') { ta.value = v.slice(0, s0) + v.slice(p); ta.setSelectionRange(s0, s0); } } } var b = $('#mbox'); b.hidden = !b.hidden; if (!b.hidden) { mentionList(); $('#mq').focus(); } },
+    if (el && el.dataset && el.dataset.slash) { var ta = $('#' + el.dataset.target), sm = $('#slashm-' + el.dataset.target); if (sm) sm.hidden = true; if (ta) { var v = ta.value, p = ta.selectionStart, s0 = v.lastIndexOf('\n', p - 1) + 1; if (v.slice(s0, p) === '/') { ta.value = v.slice(0, s0) + v.slice(p); ta.setSelectionRange(s0, s0); } } } var b = $('#mbox'); if (!b) return; b.dataset.target = (el && el.dataset && el.dataset.target) || ''; b.hidden = !b.hidden; if (!b.hidden) { mentionList(); $('#mq').focus(); } },
   'mention-ins': function (el) {
-    var n = noteById(el.dataset.id), ta = $('#d-content') || $('#d-transcript');
+    var n = noteById(el.dataset.id), tgt = $('#mbox') && $('#mbox').dataset.target, ta = (tgt && $('#' + tgt)) || $('#d-content') || $('#d-transcript');
     if (!n || !ta) return;
     var ins = '[[' + n.title.replace(/[\[\]]/g, '') + ']]', a = ta.selectionStart == null ? ta.value.length : ta.selectionStart, z = ta.selectionEnd == null ? a : ta.selectionEnd;
     ta.value = ta.value.slice(0, a) + ins + ta.value.slice(z);
@@ -187,6 +187,15 @@ var ACTIONS = {
     ta.dispatchEvent(new Event('input', { bubbles: true }));
     $('#mbox').hidden = true;
   },
+  // Colonne Relation d'une note : ajouter ou retirer un lien (plusieurs possibles), file hors connexion comme les autres propriétés.
+  'rel-open': function (el) {
+    var box = el.parentNode.querySelector('.rpick');
+    if (!box) return;
+    box.hidden = !box.hidden;
+    if (!box.hidden) { relPickList(box); $('.rq', box).focus(); }
+  },
+  'rel-pick': function (el) { relSet(el.dataset.nid, el.dataset.pid, function (ids) { return ids.concat([el.dataset.id]); }); },
+  'rel-unlink': function (el) { relSet(el.dataset.nid, el.dataset.pid, function (ids) { return ids.filter(function (x) { return x !== el.dataset.id; }); }); },
   addcat: function (el) { add.notebookId = el.dataset.id; $('#addcat').value = el.dataset.id; $$('[data-a="addcat"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === el)); }); },
   'rec-start': function () { add.notebookId = $('#addcat').value; startRecording(); },
   'rec-stop': function () { stopRecording(); },
@@ -545,6 +554,17 @@ document.addEventListener('change', function (e) {
     var p = {}; p[t.dataset.pid] = v === '' ? null : v;
     patchProps(t.dataset.nid, p, true);
   }
+});
+function relSet(noteId, pid, change) {
+  var n = noteById(noteId);
+  if (!n) return;
+  var cur = (n.props && Array.isArray(n.props[pid]) ? n.props[pid] : []).slice();
+  var ids = change(cur).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 50);
+  var props = {}; props[pid] = ids;
+  queueOp({ kind: 'props', noteId: noteId, props: props, full: true });
+}
+document.addEventListener('input', function (e) {
+  if (e.target.classList && e.target.classList.contains('rq')) relPickList(e.target.closest('.rpick'));
 });
 // Propriétés : enregistrement (mise à jour locale sans recharger la fiche).
 function patchProps(noteId, props) {

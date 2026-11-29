@@ -1,12 +1,12 @@
 // Service worker : l'interface s'ouvre sans réseau. L'API n'est jamais mise en cache,
 // sauf les médias déjà consultés (lecture hors connexion).
-const VERSION = 'mainotes-v29';
+const VERSION = 'mainotes-v30';
 // Réseau lent ou muet (signal faible) : passé ce délai, on ouvre la copie locale.
 const NET_TIMEOUT = 3000;
 // Après un délai dépassé, les fichiers suivants partent aussitôt de la copie locale pendant 30 s.
 let slowUntil = 0;
 const SHELL = ['./', 'index.html', 'styles.css', 'manifest.json', 'manifest-new.json', 'icons/icon.svg', 'icons/icon-192.png', 'icons/new-192.png',
-  'js/core.js', 'js/auth.js', 'js/views.js', 'js/modals.js', 'js/settings.js', 'js/events.js'];
+  'js/formula.js', 'js/core.js', 'js/auth.js', 'js/views.js', 'js/modals.js', 'js/settings.js', 'js/events.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

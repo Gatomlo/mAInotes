@@ -581,13 +581,29 @@ function pvTable(notes, c) {
   var head = '<th>Titre</th><th>Créée</th>' + props.map(function (p) { return '<th>' + esc(p.name) + '</th>'; }).join('') + '<th>Tags</th>';
   var rows = notes.map(function (n) {
     var cells = props.map(function (p) {
+      if (p.type === 'relation') return '<td>' + relChips(n, p) + '</td>';
       var v = propValue(n, p), t = esc(propShow(p, v));
-      return '<td>' + (p.type === 'select' && v !== '' ? '<span class="chip cat cat-' + c.color + '"><i class="dot"></i>' + t + '</span>' : t) + '</td>';
+      var num = p.type === 'number' || CALC[p.type];
+      return '<td' + (num ? ' class="num"' : '') + '>' + (p.type === 'select' && v !== '' ? '<span class="chip cat cat-' + c.color + '"><i class="dot"></i>' + t + '</span>' : t) + '</td>';
     }).join('');
     var tags = n.tagIds.map(function (id) { var t = tagById(id); return t ? '<span class="chip">#' + esc(t.name) + '</span>' : ''; }).join(' ');
     return '<tr data-a="open" data-id="' + n.id + '" tabindex="0" role="button"><td class="pt-title">' + esc(n.title) + todoMini(n) + '</td><td>' + esc(fmtDate(n.createdAt)) + '</td>' + cells + '<td>' + tags + '</td></tr>';
   }).join('');
-  return '<div class="ptable-w"><table class="ptable"><thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+  return '<div class="ptable-w"><table class="ptable"><thead><tr>' + head + '</tr></thead><tbody>' + rows + '</tbody>' + pvFoot(notes, props) + '</table></div>';
+}
+// Notes liées d'une cellule Relation : un bouton par note.
+function relChips(n, p) {
+  return relNotes(n, p).map(function (x) { return '<button type="button" class="mention" data-a="open" data-id="' + x.id + '" title="Ouvrir la note">' + esc(x.title) + '</button>'; }).join(' ');
+}
+// Ligne de totaux : somme, moyenne, min, max ou nombre, au choix par colonne (carnet > Propriétés).
+function pvFoot(notes, props) {
+  if (!props.some(function (p) { return p.agg; })) return '';
+  var cells = props.map(function (p) {
+    if (!p.agg) return '<td></td>';
+    var nums = notes.map(function (n) { return propNum(n, p); }).filter(function (x) { return x !== null; });
+    return '<td class="num"><small>' + AGG_LABEL[p.agg] + '</small> <b>' + fmtNum(Formula.aggregate(p.agg, nums)) + '</b></td>';
+  }).join('');
+  return '<tfoot><tr><td class="pt-title">Totaux · ' + plural(notes.length, 'note', 'notes') + '</td><td></td>' + cells + '<td></td></tr></tfoot>';
 }
 function todoMini(n) { var s = tasksOn() ? todoStats(n) : { total: 0 }; return s.total ? ' <small class="muted">' + s.done + '/' + s.total + '</small>' : ''; }
 function pvKanban(notes, c) {

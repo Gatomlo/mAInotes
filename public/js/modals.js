@@ -86,7 +86,7 @@ function renderAdd() {
     '<div class="pills"><label class="pill"><input type="checkbox" id="addread"' + (addReadOn() ? ' checked' : '') + '>' + I(IC.bookmark, 16) + 'À lire plus tard</label>' +
     (st.trigger.enrich !== 'off' ? '<label class="pill"><input type="checkbox" id="addenrich"' + (add.enrich ? ' checked' : '') + '>' + I(IC.spark, 16) + 'Enrichir</label>' : '') + '</div></div>';
   openSheet(shead('Nouvelle note') + body + opts + '<div class="actions sfoot">' + modes + go + '</div>', 'Nouvelle note');
-  if (add.tab === 'text') initPreview('ntext');
+  if (add.tab === 'text') wInit('ntext');
 }
 // « À lire » : choix explicite, sinon déduit de la présence d'un lien (règle locale, sans IA).
 function hasLink(v) { URL_RE.lastIndex = 0; return URL_RE.test(String(v || '')); }
@@ -290,7 +290,7 @@ function openDetail(id, edit) {
       '<div class="switch"><div><b>Verrouiller ce classement</b><span>Un re-tri ne le modifiera plus. Toute correction le verrouille.</span></div><button class="sw" role="switch" aria-checked="' + !!n.locked + '" aria-label="Verrouiller ce classement" data-a="dlock"><i></i></button></div>' : '') +
     '<div class="actions sfoot"><button class="btn" data-a="dcancel">Annuler</button><button class="btn primary" data-a="dsave">Enregistrer</button></div>', 'Modifier la note');
   if (n.type !== 'synthesis') dtSel();
-  if (n.type === 'text') initPreview('d-content');
+  if (n.type === 'text') wInit('d-content');
 }
 
 // Lecture : texte mis en forme, liens cliquables, classement en pastilles.
@@ -466,7 +466,7 @@ function blocksBar(target) {
   var btn = function (kind, label, ico, key, extra) { return '<button type="button" data-a="' + (extra || 'blk') + '" data-id="' + kind + '" data-target="' + target + '" aria-label="' + label + '" title="' + label + (key ? ' (' + key + ')' : '') + '"><span class="bi">' + ico + '</span><span class="bt">' + label + '</span></button>'; };
   var inl = INLINES.map(function (b) { return btn(b[0], b[1], b[2], b[3], 'fmt'); }).join('');
   var blk = BLOCKS.map(function (b) { return btn(b[0], b[2], b[3]); }).join('');
-  var rest = btn('table', 'Tableau', '▦', '', 'table-ins') + (linksOn() ? btn('mention', 'Lier une note', '@', '', 'mention-open') : '') + '<button type="button" class="bprev-t" data-a="bprev" data-target="' + target + '" aria-pressed="' + previewOn() + '" title="Afficher l\'aperçu mis en forme"><span class="bi">👁</span><span class="bt">Aperçu</span></button>';
+  var rest = btn('table', 'Tableau', '▦', '', 'table-ins') + (linksOn() ? btn('mention', 'Lier une note', '@', '', 'mention-open') : '') + '';
   return '<div class="btools" role="toolbar" aria-label="Mise en forme" data-target="' + target + '"><div class="bgrp">' + inl + '</div><div class="bgrp">' + blk + '</div><div class="bgrp">' + rest + '</div></div>';
 }
 function previewOn() { try { var v = localStorage.getItem('mainotes-preview'); return v === null ? window.matchMedia('(min-width:760px)').matches : v === '1'; } catch (e) { return false; } }
@@ -480,7 +480,7 @@ function initPreview(target) {
 }
 function slashMenu(target) {
   return '<div class="slashm" id="slashm-' + target + '" hidden role="menu" aria-label="Insérer un bloc">' + BLOCKS.map(function (b) { return '<button type="button" role="menuitem" data-a="blk" data-slash="1" data-id="' + b[0] + '" data-target="' + target + '"><i>' + b[3] + '</i>' + b[2] + '</button>'; }).join('') + '<button type="button" role="menuitem" data-a="table-ins" data-slash="1" data-target="' + target + '"><i>▦</i>Tableau</button>' + (linksOn() ? '<button type="button" role="menuitem" data-a="mention-open" data-slash="1" data-target="' + target + '"><i>@</i>Lier une note</button>' : '') + '</div>' +
-    '<div class="readtext rich bprev" id="prev-' + target + '" hidden aria-label="Aperçu"></div>';
+    '';
 }
 // Applique un bloc sur la ligne du curseur (ou le retire s'il y est déjà).
 function applyBlock(ta, kind, fromSlash) {

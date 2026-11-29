@@ -147,7 +147,7 @@ var ACTIONS = {
     }
     add.prevTpl = add.tpl;
     renderAdd();
-    var ta = $('#ntext'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+    if ($('#w-ntext')) wFocusEnd('ntext'); else { var ta = $('#ntext'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }
   },
   'rel-off': function (el) { var n = curNote(); if (n) api('PATCH', 'notes/' + n.id, { dismissRelated: el.dataset.id }).then(function (r) { upsertNote(r.note); saveCache(); openDetail(n.id, false); }, fail); },
   'rel-link': function (el) {
@@ -344,6 +344,42 @@ var ACTIONS = {
   'sess-others': function () { api('POST', 'account/sessions/revoke-others', {}).then(function () { toast('Autres appareils déconnectés'); renderAccount(); }, fail); },
   'sw-local': function (el) { el.setAttribute('aria-checked', String(el.getAttribute('aria-checked') !== 'true')); }
 };
+// Éditeur « tel qu'on le voit » : si la page éditable existe, les boutons agissent dessus (voir editor.js).
+['blk', 'fmt', 'table-ins', 'mention-ins'].forEach(function (k) {
+  var orig = ACTIONS[k];
+  ACTIONS[k] = function (el) {
+    var tg = k === 'mention-ins' ? ($('#mbox') && $('#mbox').dataset.target) : el.dataset.target;
+    if (tg && wOf(tg)) return wActs[k](el, tg);
+    return orig ? orig(el) : undefined;
+  };
+});
+(function () {
+  var orig = ACTIONS['mention-open'];
+  ACTIONS['mention-open'] = function (el) {
+    var tg = el && el.dataset && el.dataset.target;
+    if (tg && wOf(tg)) { wClearSlash(wOf(tg)); var sm = $('#slashm-' + tg); if (sm) sm.hidden = true; }
+    return orig(el);
+  };
+})();
+function wTableDo(el, fn) {
+  var tg = el.dataset.target, root = wOf(tg);
+  if (!root) return;
+  var cell = wRange && root.contains(wRange.startContainer) ? null : null;
+  var sel = document.getSelection(), c = null;
+  if (wRange) { sel.removeAllRanges(); sel.addRange(wRange); }
+  c = wCell(root);
+  if (!c) return;
+  var next = fn(c);
+  root.focus();
+  if (next) wPlace(next);
+  wAfter(tg);
+}
+ACTIONS['wt-row'] = function (el) { wTableDo(el, function (c) { return wTable.row(c); }); };
+ACTIONS['wt-col'] = function (el) { wTableDo(el, function (c) { return wTable.col(c); }); };
+ACTIONS['wt-delrow'] = function (el) { wTableDo(el, function (c) { return wTable.delRow(c); }); };
+ACTIONS['wt-delcol'] = function (el) { wTableDo(el, function (c) { return wTable.delCol(c); }); };
+ACTIONS['wt-del'] = function (el) { wTableDo(el, function (c) { c.closest('table').remove(); return null; }); };
+
 
 // À lire / Lu : affiché tout de suite, enregistré ensuite ; « Annuler » remet l'état précédent.
 function setRead(n, state, quiet) {

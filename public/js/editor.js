@@ -1,0 +1,409 @@
+/* Éditeur « tel qu'on le voit » : on écrit directement dans le texte mis en forme, sans syntaxe visible.
+   Le format enregistré ne change pas (le texte actuel des notes) : le champ <textarea> d'origine reste caché et
+   se met à jour à chaque frappe, donc l'enregistrement, l'IA, la recherche, les liens et le hors connexion sont inchangés.
+   Convertisseurs : mdToEditHtml (texte → page éditable) et wMd (page éditable → texte). */
+'use strict';
+
+/* ---------- Texte → page éditable ---------- */
+function wInline(t) {
+  var keep = [];
+  var hold = function (h) { keep.push(h); return '\u0001' + (keep.length - 1) + '\u0001'; };
+  t = String(t || '');
+  t = t.replace(/\[\[([^\[\]\n]{1,200})\]\]/g, function (m, x) { return hold('<span class="mention" contenteditable="false" data-t="' + esc(x) + '">' + esc(x) + '</span>'); });
+  t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, function (m, x, u) { return hold('<a href="' + esc(u) + '">' + esc(x) + '</a>'); });
+  t = t.replace(/`([^`\n]+)`/g, function (m, x) { return hold('<code>' + esc(x) + '</code>'); });
+  t = esc(t).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>').replace(/~~([^~\n]+)~~/g, '<s>$1</s>')
+    .replace(/(^|[\s(])\*([^*\s][^*\n]*?)\*(?=$|[\s.,;:!?)])/g, '$1<em>$2</em>');
+  return t.replace(/\u0001(\d+)\u0001/g, function (m, i) { return keep[+i]; });
+}
+// Cellule de tableau : texte brut (les calculs « =… » gardent leur formule dans data-f).
+function wCellHtml(tag, raw) {
+  var f = raw.charAt(0) === '=';
+  return '<' + tag + (f ? ' data-f="' + esc(raw) + '"' : '') + '>' + (f ? '' : wInline(raw)) + '</' + tag + '>';
+}
+function wTableHtml(rows) {
+  var grid = rows.map(tableCells), head = false;
+  if (grid.length > 1 && grid[1].every(function (c) { return /^:?-{2,}:?$/.test(c); })) { head = true; grid.splice(1, 1); }
+  return '<table class="wtable">' + grid.map(function (cells, r) {
+    return '<tr>' + cells.map(function (c) { return wCellHtml(head && r === 0 ? 'th' : 'td', c); }).join('') + '</tr>';
+  }).join('') + '</table>';
+}
+function mdToEditHtml(text) {
+  var lines = String(text || '').split('\n'), out = '', list = '';
+  var closeList = function () { if (list) { out += '</' + list + '>'; list = ''; } };
+  var openList = function (k) { if (list !== k) { closeList(); out += '<' + k + '>'; list = k; } };
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i], m;
+    if (TABLE_ROW.test(line)) {
+      var rows = [];
+      while (i < lines.length && TABLE_ROW.test(lines[i])) rows.push(lines[i++]);
+      i--;
+      closeList(); out += wTableHtml(rows);
+    } else if ((m = /^(#{1,3}) (.*)$/.exec(line))) { closeList(); out += '<h' + m[1].length + '>' + wInline(m[2]) + '</h' + m[1].length + '>'; }
+    else if ((m = /^[-*] (.*)$/.exec(line))) { openList('ul'); out += '<li>' + wInline(m[1]) + '</li>'; }
+    else if ((m = /^\d+\. (.*)$/.exec(line))) { openList('ol'); out += '<li>' + wInline(m[1]) + '</li>'; }
+    else if ((m = /^> ?(.*)$/.exec(line))) { closeList(); out += '<blockquote>' + wInline(m[1]) + '</blockquote>'; }
+    else if (/^---$/.test(line)) { closeList(); out += '<hr>'; }
+    else if (!line.trim()) { closeList(); out += '<p><br></p>'; }
+    else { closeList(); out += '<p>' + wInline(line) + '</p>'; }
+  }
+  closeList();
+  return out || '<p><br></p>';
+}
+
+/* ---------- Page éditable → texte ---------- */
+function wInlineMd(node) {
+  var s = '';
+  node.childNodes.forEach(function (c) {
+    if (c.nodeType === 3) { s += c.nodeValue.replace(/ /g, ' ').replace(/​/g, ''); return; }
+    if (c.nodeType !== 1) return;
+    var tag = c.tagName, inner;
+    if (tag === 'BR') { s += '\n'; return; }
+    if (tag === 'SPAN' && c.classList.contains('mention')) { s += '[[' + (c.dataset.t || c.textContent) + ']]'; return; }
+    inner = wInlineMd(c);
+    var st = c.style || {};
+    var bold = tag === 'STRONG' || tag === 'B' || (+st.fontWeight >= 600 || st.fontWeight === 'bold');
+    var ital = tag === 'EM' || tag === 'I' || st.fontStyle === 'italic';
+    var strike = tag === 'S' || tag === 'STRIKE' || tag === 'DEL' || /line-through/.test(st.textDecoration || st.textDecorationLine || '');
+    if (tag === 'CODE') { if (inner.trim()) s += '`' + inner.replace(/`/g, '') + '`'; else s += inner; return; }
+    if (tag === 'A' && c.getAttribute('href')) { s += '[' + (inner || c.getAttribute('href')) + '](' + c.getAttribute('href') + ')'; return; }
+    // Les espaces restent à l'extérieur des marques (« ** gras** » ne serait pas reconnu).
+    var wrap = function (mk) { var lead = /^\s*/.exec(inner)[0], trail = /\s*$/.exec(inner)[0], core = inner.trim(); inner = core ? lead + mk + core + mk + trail : inner; };
+    if (bold) wrap('**');
+    if (ital) wrap('*');
+    if (strike) wrap('~~');
+    s += inner;
+  });
+  return s;
+}
+function wCellMd(td) { return (td.dataset.f || wInlineMd(td)).replace(/\s*\n\s*/g, ' ').replace(/\|/g, '∣').trim(); }
+function wBlockMd(node, lines) {
+  if (node.nodeType === 3) { var t = node.nodeValue.replace(/ /g, ' '); if (t.trim()) lines.push(t.trim()); return; }
+  if (node.nodeType !== 1) return;
+  var tag = node.tagName, m;
+  if ((m = /^H([1-3])$/.exec(tag))) { lines.push('#'.repeat(+m[1]) + ' ' + wInlineMd(node).replace(/\n/g, ' ').trim()); return; }
+  if (tag === 'HR') { lines.push('---'); return; }
+  if (tag === 'BLOCKQUOTE') { wInlineMd(node).split('\n').forEach(function (l) { lines.push('> ' + l.trim()); }); return; }
+  if (tag === 'UL' || tag === 'OL') {
+    var k = 0;
+    node.childNodes.forEach(function (li) {
+      if (li.tagName !== 'LI') return;
+      k++;
+      var own = document.createElement('div');
+      li.childNodes.forEach(function (c) { if (!(c.nodeType === 1 && /^(UL|OL)$/.test(c.tagName))) own.appendChild(c.cloneNode(true)); });
+      lines.push((tag === 'UL' ? '- ' : k + '. ') + wInlineMd(own).replace(/\n/g, ' ').trim());
+      li.childNodes.forEach(function (c) { if (c.nodeType === 1 && /^(UL|OL)$/.test(c.tagName)) wBlockMd(c, lines); });
+    });
+    return;
+  }
+  if (tag === 'TABLE') {
+    var rows = Array.prototype.slice.call(node.rows), head = rows.length && rows[0].cells.length && rows[0].cells[0].tagName === 'TH';
+    rows.forEach(function (r, i) {
+      var cells = Array.prototype.slice.call(r.cells).map(wCellMd);
+      lines.push('| ' + cells.join(' | ') + ' |');
+      if (head && i === 0) lines.push('|' + cells.map(function () { return ' --- |'; }).join(''));
+    });
+    return;
+  }
+  if (tag === 'DIV' || tag === 'P' || tag === 'SECTION') {
+    var hasBlock = Array.prototype.some.call(node.children, function (c) { return /^(H[1-3]|UL|OL|TABLE|HR|BLOCKQUOTE|DIV|P)$/.test(c.tagName); });
+    if (hasBlock) { node.childNodes.forEach(function (c) { wBlockMd(c, lines); }); return; }
+    var txt = wInlineMd(node);
+    if (txt.slice(-1) === '\n') txt = txt.slice(0, -1); // le <br> de fin d'un paragraphe vide n'est pas une ligne en plus
+    txt.split('\n').forEach(function (l) { lines.push(l.replace(/\s+$/, '')); });
+    return;
+  }
+  lines.push(wInlineMd(node).trim());
+}
+function wMd(root) {
+  var lines = [];
+  root.childNodes.forEach(function (n) { wBlockMd(n, lines); });
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  return lines.join('\n');
+}
+
+/* ---------- Tableaux : calculs et rangées ---------- */
+function wRaw(td) { return (td.dataset.f || wInlineMd(td)).replace(/\s*\n\s*/g, ' ').trim(); }
+// Recalcule les cellules « =… » (sauf celle qu'on est en train de modifier).
+function wCalc(root) {
+  root.querySelectorAll('table').forEach(function (tb) {
+    var rows = Array.prototype.slice.call(tb.rows);
+    var head = rows.length && rows[0].cells.length && rows[0].cells[0].tagName === 'TH';
+    var grid = rows.map(function (r) { return Array.prototype.slice.call(r.cells).map(wRaw); });
+    var calc = tableEval(grid, head);
+    rows.forEach(function (r, ri) {
+      Array.prototype.forEach.call(r.cells, function (td, ci) {
+        var active = document.activeElement === td || td.contains(document.getSelection().anchorNode);
+        var raw = grid[ri][ci];
+        if (raw.charAt(0) === '=' && !active) {
+          td.dataset.f = raw;
+          var v = calc(ci, ri);
+          if (td.textContent !== v) td.textContent = v;
+          td.classList.add('num');
+        } else {
+          if (!active) delete td.dataset.f;
+          td.classList.toggle('num', raw.charAt(0) === '=' || tableNum(raw) !== null);
+        }
+      });
+    });
+  });
+}
+function wCell(root) {
+  var sel = document.getSelection();
+  var n = sel && sel.anchorNode;
+  if (!n) return null;
+  if (n.nodeType === 3) n = n.parentNode;
+  var c = n.closest ? n.closest('td,th') : null;
+  return c && root.contains(c) ? c : null;
+}
+function wNewCell(tag) { var c = document.createElement(tag || 'td'); c.innerHTML = '<br>'; return c; }
+var wTable = {
+  row: function (c, after) {
+    var tr = c.parentNode, nr = document.createElement('tr');
+    Array.prototype.forEach.call(tr.cells, function () { nr.appendChild(wNewCell('td')); });
+    tr.parentNode.insertBefore(nr, after === false ? tr : tr.nextSibling);
+    return nr.cells[Math.min(c.cellIndex, nr.cells.length - 1)];
+  },
+  col: function (c) {
+    var i = c.cellIndex, t = c.closest('table');
+    Array.prototype.forEach.call(t.rows, function (r) { var nc = wNewCell(r.cells[i] && r.cells[i].tagName === 'TH' ? 'th' : 'td'); r.insertBefore(nc, r.cells[i + 1] || null); });
+    return c.parentNode.cells[i + 1];
+  },
+  delRow: function (c) {
+    var t = c.closest('table');
+    if (t.rows.length <= 1) { t.remove(); return null; }
+    var tr = c.parentNode, next = tr.nextElementSibling || tr.previousElementSibling, i = c.cellIndex;
+    tr.remove();
+    return next.cells[Math.min(i, next.cells.length - 1)];
+  },
+  delCol: function (c) {
+    var t = c.closest('table'), i = c.cellIndex;
+    if (t.rows[0].cells.length <= 1) { t.remove(); return null; }
+    Array.prototype.forEach.call(t.rows, function (r) { if (r.cells[i]) r.cells[i].remove(); });
+    return c.parentNode.cells[Math.min(i, c.parentNode.cells.length - 1)];
+  }
+};
+function wPlace(el) { if (!el) return; var r = document.createRange(); r.selectNodeContents(el); r.collapse(false); var s = document.getSelection(); s.removeAllRanges(); s.addRange(r); }
+function wSelectAll(el) { var r = document.createRange(); r.selectNodeContents(el); var s = document.getSelection(); s.removeAllRanges(); s.addRange(r); }
+
+/* ---------- Montage de l'éditeur ---------- */
+var wRange = null; // dernière sélection dans l'éditeur (le menu « Lier une note » la retrouve)
+function wOf(target) { return target ? $('#w-' + target) : null; }
+// Un bloc ne contient jamais un autre bloc (le navigateur imbrique parfois une liste dans un paragraphe).
+function wFlatten(root) {
+  var sel = document.getSelection(), a = sel.anchorNode, ao = sel.anchorOffset, moved = false;
+  Array.prototype.slice.call(root.querySelectorAll('p,div')).forEach(function (el) {
+    if (!el.parentNode || el === root) return;
+    var nested = Array.prototype.some.call(el.children, function (c) { return /^(UL|OL|P|DIV|H[1-3]|TABLE|BLOCKQUOTE|HR)$/.test(c.tagName); });
+    if (!nested) return;
+    while (el.firstChild) el.parentNode.insertBefore(el.firstChild, el);
+    el.remove(); moved = true;
+  });
+  if (moved && a && root.contains(a)) { try { sel.collapse(a, ao); } catch (e) { /* rien */ } }
+}
+function wEnds(root) {
+  wFlatten(root);
+  // Un paragraphe avant et après un tableau ou un séparateur : sans lui, le curseur ne peut pas s'y placer.
+  var first = root.firstElementChild, last = root.lastElementChild;
+  if (!first || /^(TABLE|HR)$/.test(first.tagName)) root.insertAdjacentHTML('afterbegin', '<p><br></p>');
+  last = root.lastElementChild;
+  if (!last || /^(TABLE|HR)$/.test(last.tagName)) root.insertAdjacentHTML('beforeend', '<p><br></p>');
+}
+function wSync(target) {
+  var root = wOf(target), ta = $('#' + target);
+  if (!root || !ta) return;
+  ta.value = wMd(root);
+  if (target === 'ntext' && typeof add !== 'undefined' && add && add.read === null) { var rb = $('#addread'); if (rb) rb.checked = hasLink(ta.value); }
+}
+function wInit(target) {
+  var ta = $('#' + target);
+  if (!ta || wOf(target)) return;
+  var d = document.createElement('div');
+  d.id = 'w-' + target;
+  d.className = 'wedit readtext rich';
+  d.contentEditable = 'true';
+  d.setAttribute('role', 'textbox');
+  d.setAttribute('aria-multiline', 'true');
+  d.setAttribute('aria-label', target === 'ntext' ? 'Votre note' : 'Texte');
+  d.setAttribute('data-target', target);
+  d.dataset.placeholder = target === 'ntext' ? 'Écrivez librement…' : '';
+  d.innerHTML = mdToEditHtml(ta.value);
+  wEnds(d); wCalc(d);
+  var bar = document.createElement('div');
+  bar.className = 'wtbar'; bar.id = 'wtb-' + target; bar.hidden = true;
+  bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Tableau');
+  bar.innerHTML = [['wt-row', '+ Ligne'], ['wt-col', '+ Colonne'], ['wt-delrow', '− Ligne'], ['wt-delcol', '− Colonne'], ['wt-del', 'Supprimer le tableau']].map(function (b) { return '<button type="button" data-a="' + b[0] + '" data-target="' + target + '">' + b[1] + '</button>'; }).join('');
+  ta.style.display = 'none';
+  ta.parentNode.insertBefore(bar, ta);
+  ta.parentNode.insertBefore(d, ta);
+  try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { /* rien */ }
+  if (ta.hasAttribute('autofocus')) d.focus();
+}
+function wFocusEnd(target) { var d = wOf(target); if (d) { d.focus(); wPlace(d.lastElementChild); } }
+
+/* ---------- Mise en forme ---------- */
+function wBlockOf(root) {
+  var sel = document.getSelection(), n = sel && sel.anchorNode;
+  while (n && n.parentNode !== root) n = n.parentNode;
+  return n && n.nodeType === 1 ? n : null;
+}
+function wClearSlash(root) {
+  var b = wBlockOf(root);
+  if (b && b.textContent.trim() === '/') { b.innerHTML = '<br>'; wPlace(b); }
+}
+var wActs = {
+  blk: function (el, tg) {
+    var root = wOf(tg);
+    root.focus();
+    var m = $('#slashm-' + tg); if (m) m.hidden = true;
+    wClearSlash(root);
+    var k = el.dataset.id, b = wBlockOf(root), tag = b ? b.tagName : '';
+    if (k === 'ul') document.execCommand('insertUnorderedList');
+    else if (k === 'ol') document.execCommand('insertOrderedList');
+    else if (k === 'hr') { document.execCommand('insertHorizontalRule'); wEnds(root); }
+    else {
+      var want = k === 'q' ? 'BLOCKQUOTE' : k.toUpperCase();
+      if (tag === 'UL' || tag === 'OL') document.execCommand(tag === 'UL' ? 'insertUnorderedList' : 'insertOrderedList');
+      document.execCommand('formatBlock', false, tag === want ? 'p' : want.toLowerCase());
+    }
+    wAfter(tg);
+  },
+  fmt: function (el, tg) {
+    var root = wOf(tg), k = el.dataset.id;
+    root.focus();
+    if (k === 'b') document.execCommand('bold');
+    else if (k === 'i') document.execCommand('italic');
+    else if (k === 's') document.execCommand('strikeThrough');
+    else if (k === 'c') {
+      var sel = document.getSelection(), n = sel.anchorNode && (sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentNode : sel.anchorNode), c = n && n.closest ? n.closest('code') : null;
+      if (c && root.contains(c)) { c.replaceWith.apply(c, Array.prototype.slice.call(c.childNodes)); }
+      else { var t = sel.toString() || 'code'; document.execCommand('insertHTML', false, '<code>' + esc(t) + '</code>&#8203;'); }
+    } else if (k === 'l') {
+      var url = prompt('Adresse du lien (https://…)', 'https://');
+      if (url && /^https?:\/\//i.test(url.trim())) {
+        if (document.getSelection().isCollapsed) document.execCommand('insertHTML', false, '<a href="' + esc(url.trim()) + '">' + esc(url.trim()) + '</a>&nbsp;');
+        else document.execCommand('createLink', false, url.trim());
+      }
+    }
+    wAfter(tg);
+  },
+  'table-ins': function (el, tg) {
+    var root = wOf(tg);
+    root.focus();
+    var m = $('#slashm-' + tg); if (m) m.hidden = true;
+    wClearSlash(root);
+    if (wRange) { var s = document.getSelection(); s.removeAllRanges(); s.addRange(wRange); }
+    var tpl = wTableHtml(['| Date | Achat | Montant |', '| --- | --- | --- |', '|  |  |  |', '|  |  |  |', '| **Total** |  | =somme(C) |']);
+    var b = wBlockOf(root);
+    if (b && b.textContent.trim()) { b.insertAdjacentHTML('afterend', tpl); } else if (b) { b.insertAdjacentHTML('beforebegin', tpl); } else root.insertAdjacentHTML('beforeend', tpl);
+    wEnds(root); wCalc(root);
+    var tb = root.querySelector('table:last-of-type') || root.querySelector('table');
+    var first = root.querySelector('table tr:nth-child(2) td');
+    wPlace(first); if (first) first.focus && first.focus();
+    wAfter(tg);
+  },
+  'mention-ins': function (el, tg) {
+    var n = noteById(el.dataset.id), root = wOf(tg);
+    if (!n || !root) return;
+    root.focus();
+    var title = n.title.replace(/[\[\]]/g, '');
+    var sp = document.createElement('span');
+    sp.className = 'mention'; sp.contentEditable = 'false'; sp.dataset.t = title; sp.textContent = title;
+    var after = document.createTextNode('\u00a0');
+    var sel = document.getSelection(), r = wRange && root.contains(wRange.startContainer) ? wRange.cloneRange() : null;
+    if (!r) { r = document.createRange(); r.selectNodeContents(root.lastElementChild || root); r.collapse(false); }
+    r.deleteContents();
+    r.insertNode(after); r.insertNode(sp);
+    r.setStartAfter(after); r.collapse(true);
+    sel.removeAllRanges(); sel.addRange(r);
+    var mb = $('#mbox'); if (mb) mb.hidden = true;
+    wAfter(tg);
+  }
+};
+function wAfter(tg) { var root = wOf(tg); if (!root) return; wEnds(root); wCalc(root); wSync(tg); wUi(root); }
+// Barre « tableau » : visible seulement quand le curseur est dans un tableau.
+function wUi(root) { var bar = $('#wtb-' + root.dataset.target); if (bar) bar.hidden = !wCell(root); }
+
+/* ---------- Événements de l'éditeur ---------- */
+document.addEventListener('mousedown', function (e) {
+  // Les boutons de mise en forme ne volent pas le curseur de l'éditeur.
+  if (e.target.closest && e.target.closest('.btools button, .slashm button, .wtbar button') && document.querySelector('.wedit')) e.preventDefault();
+});
+document.addEventListener('selectionchange', function () {
+  var sel = document.getSelection();
+  if (!sel || !sel.rangeCount) return;
+  var root = sel.anchorNode && (sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentNode : sel.anchorNode);
+  root = root && root.closest ? root.closest('.wedit') : null;
+  if (!root) return;
+  wRange = sel.getRangeAt(0).cloneRange();
+  wUi(root);
+});
+document.addEventListener('focusin', function (e) {
+  var td = e.target.closest && e.target.closest('.wedit td[data-f]');
+  if (td) { td.textContent = td.dataset.f; delete td.dataset.f; wPlace(td); }
+});
+document.addEventListener('focusout', function (e) {
+  var root = e.target.closest && e.target.closest('.wedit');
+  if (root) setTimeout(function () { wCalc(root); wSync(root.dataset.target); }, 0);
+});
+document.addEventListener('input', function (e) {
+  var root = e.target.closest && e.target.closest('.wedit');
+  if (!root) return;
+  var tg = root.dataset.target;
+  // Raccourcis d'écriture : « # », « - », « 1. », « > » en début de ligne, puis espace.
+  var b = wBlockOf(root);
+  if (b && b.tagName === 'P' && e.inputType === 'insertText') {
+    var t = b.textContent.replace(/ /g, ' '), mm = /^(#{1,3}|-|\*|\d+\.|>) $/.exec(t);
+    if (mm) {
+      var k = mm[1], blk;
+      if (k === '-' || k === '*' || /\d/.test(k)) { blk = document.createElement(k === '-' || k === '*' ? 'ul' : 'ol'); blk.innerHTML = '<li><br></li>'; }
+      else { blk = document.createElement(k === '>' ? 'blockquote' : 'h' + k.length); blk.innerHTML = '<br>'; }
+      b.parentNode.replaceChild(blk, b);
+      wPlace(blk.firstElementChild || blk);
+    }
+  }
+  wEnds(root); wCalc(root); wSync(tg); wUi(root);
+  var m = $('#slashm-' + tg);
+  var cur = wBlockOf(root);
+  if (m) m.hidden = !(cur && cur.tagName === 'P' && cur.textContent.trim() === '/');
+});
+document.addEventListener('keydown', function (e) {
+  var root = e.target.closest && e.target.closest('.wedit');
+  if (!root) return;
+  var tg = root.dataset.target;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+    var k = String(e.key).toLowerCase();
+    if (k === 'b' || k === 'i') { e.preventDefault(); wActs.fmt({ dataset: { id: k } }, tg); return; }
+    if (k === 'k') { e.preventDefault(); wActs.fmt({ dataset: { id: 'l' } }, tg); return; }
+    if (k === 'enter' && tg === 'ntext') { e.preventDefault(); wSync(tg); addText(); return; }
+  }
+  var cell = wCell(root);
+  if (cell && e.key === 'Tab') {
+    e.preventDefault();
+    var cells = Array.prototype.slice.call(cell.closest('table').querySelectorAll('td,th')), i = cells.indexOf(cell) + (e.shiftKey ? -1 : 1);
+    var nxt = cells[i];
+    if (!nxt && !e.shiftKey) nxt = wTable.row(cell.parentNode.cells[0]);
+    if (nxt) { nxt.focus ? nxt.focus() : 0; wSelectAll(nxt); }
+    return;
+  }
+  if (cell && e.key === 'Enter') {
+    e.preventDefault();
+    var row = cell.parentNode, below = row.nextElementSibling ? row.nextElementSibling.cells[Math.min(cell.cellIndex, row.nextElementSibling.cells.length - 1)] : wTable.row(cell);
+    wPlace(below);
+    wAfter(tg);
+    return;
+  }
+  if (e.key === 'Escape') { var sm = $('#slashm-' + tg); if (sm && !sm.hidden) { sm.hidden = true; e.stopPropagation(); } }
+}, true);
+// Coller : du texte simple (les titres, listes et tableaux écrits à la main sont reconnus).
+document.addEventListener('paste', function (e) {
+  var root = e.target.closest && e.target.closest('.wedit');
+  if (!root) return;
+  e.preventDefault();
+  var t = (e.clipboardData || window.clipboardData).getData('text/plain').replace(/\r\n?/g, '\n');
+  if (!t) return;
+  if (t.indexOf('\n') > -1) document.execCommand('insertHTML', false, mdToEditHtml(t.replace(/\n+$/, '')));
+  else document.execCommand('insertText', false, t);
+  wAfter(root.dataset.target);
+});
+document.addEventListener('drop', function (e) { if (e.target.closest && e.target.closest('.wedit')) e.preventDefault(); });

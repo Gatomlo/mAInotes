@@ -481,11 +481,11 @@ Maquette de référence : `docs/maquette-notion.html` (non reliée au serveur). 
 | F99 | L'IA propose les valeurs des propriétés marquées dans l'appel de classement (aucun appel en plus), sans jamais écraser une valeur saisie à la main. | Should | Codé : propriétés marquées « IA » dans l'éditeur du carnet ; l'IA ne remplit que celles du carnet retenu, jamais par-dessus une valeur saisie, repère ✦ jusqu'à modification |
 | F100 | Vues d'un carnet : cartes (actuelle), tableau, kanban par propriété de sélection (glisser pour changer de valeur), calendrier par propriété date. | Must | Codé (tableau, kanban, calendrier) |
 | F101 | Filtres et tris enregistrés par vue. L'onglet « À lire / Lu » devient un carnet-base avec vue kanban. | Should | Non codé : la vue choisie est gardée par carnet sur l'appareil, sans filtres ni tris enregistrés |
-| F129 | Colonne **Relation** : plusieurs notes liées dans une cellule (ouvrir, retirer, « + Lier une note » avec recherche), rétroliens inclus dans « Citée dans ». | Should | Codé (file hors connexion comme les autres propriétés) |
-| F130 | Colonne **Formule** : calcul sur les autres colonnes du carnet (`{Prix} * {Qté}`, + − × ÷ %, parenthèses, somme, moyenne, min, max, arrondi, abs, si). Calculée à l'affichage, aucune valeur stockée, contrôlée à l'enregistrement (colonne inconnue, syntaxe, boucle). | Should | Codé (`public/js/formula.js`, partagé navigateur et serveur) |
-| F131 | **Ligne de totaux** en bas de la vue tableau, par colonne (somme, moyenne, min, max, nombre), réglée dans les propriétés du carnet. | Should | Codé |
-| F132 | Colonne **Cumul** : somme, moyenne, min, max ou nombre d'une colonne des notes liées par une Relation. Renommer une colonne met à jour les formules et cumuls qui la citent. | Should | Codé |
-| F133 | Bouton « Lier une note » (@) dans la barre de l'éditeur, y compris dans le formulaire de nouvelle note. | Must | Codé |
+| F134 | Colonne **Relation** : plusieurs notes liées dans une cellule (ouvrir, retirer, « + Lier une note » avec recherche), rétroliens inclus dans « Citée dans ». | Should | Codé (file hors connexion comme les autres propriétés) |
+| F135 | Colonne **Formule** : calcul sur les autres colonnes du carnet (`{Prix} * {Qté}`, + − × ÷ %, parenthèses, somme, moyenne, min, max, arrondi, abs, si). Calculée à l'affichage, aucune valeur stockée, contrôlée à l'enregistrement (colonne inconnue, syntaxe, boucle). | Should | Codé (`public/js/formula.js`, partagé navigateur et serveur) |
+| F136 | **Ligne de totaux** en bas de la vue tableau, par colonne (somme, moyenne, min, max, nombre), réglée dans les propriétés du carnet. | Should | Codé |
+| F137 | Colonne **Cumul** : somme, moyenne, min, max ou nombre d'une colonne des notes liées par une Relation. Renommer une colonne met à jour les formules et cumuls qui la citent. | Should | Codé |
+| F138 | Bouton « Lier une note » (@) dans la barre de l'éditeur, y compris dans le formulaire de nouvelle note. | Must | Codé |
 
 ### Étape 3 : liens et structure
 

@@ -266,7 +266,10 @@ function openDetail(id, edit) {
   }
   var opts = '<option value="">Sans carnet (à vérifier)</option>' + S.notebooks.map(function (c) { return '<option value="' + c.id + '"' + (n.notebookId === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
   var sg = n.suggestion;
-  var sugg = sg ? '<div class="panel" style="margin:0"><div class="l" style="margin:0">' + I(IC.spark, 14) + ' Suggestions de l\'IA</div>' + (sg.notebook ? '<div class="actions"><button class="btn" data-a="sg" data-id="notebook">Créer le carnet « ' + esc(sg.notebook) + ' » et y ranger la note</button></div>' : '') + (sg.tag ? '<div class="actions"><button class="btn" data-a="sg" data-id="tag">Créer le tag #' + esc(sg.tag) + ' et l\'ajouter</button></div>' : '') + '<div class="actions"><button class="btn ghost" data-a="sg" data-id="ignore">Ignorer</button></div></div>' : '';
+  var sugg = sg ? '<div class="nsug" role="group" aria-label="Suggestions de l\'IA"><span class="nsl">' + I(IC.spark, 14) + 'Suggestion de l\'IA</span>' +
+    (sg.notebook ? '<button type="button" class="pillbtn" data-a="sg" data-id="notebook" title="Créer le carnet « ' + esc(sg.notebook) + ' » et y ranger la note">+ Carnet « ' + esc(sg.notebook) + ' »</button>' : '') +
+    (sg.tag ? '<button type="button" class="pillbtn" data-a="sg" data-id="tag" title="Créer le tag #' + esc(sg.tag) + ' et l\'ajouter">+ Tag #' + esc(sg.tag) + '</button>' : '') +
+    '<button type="button" class="pillbtn ghost" data-a="sg" data-id="ignore">Ignorer</button></div>' : '';
   var analyzeBtns = '';
   if (!busy && n.type !== 'synthesis') {
     if (n.status === 'pending' || n.status === 'error') analyzeBtns += '<button class="btn primary" data-a="analyze" data-id="' + n.id + '">' + I(IC.spark, 18) + (n.status === 'error' ? 'Relancer l\'analyse' : 'Analyser avec l\'IA') + '</button>';
@@ -305,9 +308,11 @@ function openDetail(id, edit) {
     '<div><label class="sr" for="d-title">Titre</label><input id="d-title" class="ntitle-in" value="' + esc(n.title) + '" maxlength="200" placeholder="Titre de la note"></div>' +
     '<div class="nmeta">' + esc(meta) + '</div>' + statusErr + classBlock +
     media + fields + (n.type !== 'synthesis' ? mentionPicker() : '') + (n.type === 'text' ? todosHtml(n) : '') +
-    (n.type !== 'synthesis' && tasksOn() ? '<div><label class="l" for="d-due">Date limite</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="d-due" class="field" type="date" value="' + esc(n.due || '') + '" style="max-width:200px" aria-label="Date limite"><input id="d-time" class="field" type="time" value="' + esc(n.dueTime || '') + '" style="max-width:140px" aria-label="Heure (facultative)"></div><div class="help"><span>Les tâches de la note héritent de cette date, sauf si elles ont la leur.</span></div></div>' : '') +
-    linksBlock + sugg +
-    (n.type !== 'synthesis' ? '<div class="switch"><div><b>Verrouiller ce classement</b><span>Un re-tri ne le modifiera plus. Toute correction le verrouille.</span></div><button class="sw" role="switch" aria-checked="' + !!n.locked + '" aria-label="Verrouiller ce classement" data-a="dlock"><i></i></button></div>' : ''), 'Modifier la note');
+    linksBlock +
+    (n.type !== 'synthesis' ? '<div class="ndetails">' +
+      (tasksOn() ? '<div class="nrow" title="Les tâches de la note héritent de cette date, sauf si elles ont la leur."><span class="nrl">' + I('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>', 16) + 'Échéance</span><input id="d-due" class="nin" type="date" value="' + esc(n.due || '') + '" aria-label="Date limite"><input id="d-time" class="nin" type="time" value="' + esc(n.dueTime || '') + '" aria-label="Heure (facultative)"></div>' : '') +
+      sugg +
+      '<div class="nrow nlock" title="Un re-tri ne le modifiera plus. Toute correction le verrouille."><span class="nrl">' + I(IC.lock, 16) + 'Verrouiller le classement</span><button class="sw" role="switch" aria-checked="' + !!n.locked + '" aria-label="Verrouiller ce classement" data-a="dlock"><i></i></button></div></div>' : ''), 'Modifier la note');
   $('#sheet').classList.add('note');
   if (n.type !== 'synthesis') dtSel();
   if (n.type === 'text') wInit('d-content');

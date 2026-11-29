@@ -877,3 +877,25 @@ body.carmode .sfoot .btn{height:64px!important;min-height:64px!important;font-si
 
 .dstate{margin-left:10px;font-size:12.5px;font-weight:400;color:var(--muted)}
 .dstate.bad{color:var(--danger)}
+
+/* ---------- Bas de la fiche : tâches, échéance, suggestions, verrouillage — discrets ---------- */
+.todo-add{display:flex;align-items:center;gap:10px;min-height:40px}
+.todo-add::before{content:"";width:22px;height:22px;border-radius:50%;border:1.5px dashed var(--line-strong);flex:none}
+.todo-add .field{flex:1;min-width:0;border:0;background:transparent;padding:0;min-height:36px;font-size:15px;border-radius:8px}
+.todo-add .field:focus-visible{outline-offset:2px}
+.todo-add .btn{height:34px;min-height:34px;padding:0 12px;font-size:13px;border-radius:9px}
+.todo-add .field:placeholder-shown+.btn{display:none}
+.ndetails{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:10px}
+.nrow{display:flex;align-items:center;gap:10px;min-height:40px;flex-wrap:wrap}
+.nrl{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);min-width:150px}
+.nrow .nin{height:36px;border:1px solid transparent;background:var(--chip);border-radius:10px;padding:0 10px;font-size:14px;color:var(--ink)}
+.nrow .nin:hover{border-color:var(--line-strong)}
+.nlock{justify-content:space-between;flex-wrap:nowrap}
+.nlock .sw{transform:scale(.8);transform-origin:right center;margin-right:-4px}
+.nsug{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:6px 0}
+.nsl{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);margin-right:4px}
+.pillbtn{height:32px;padding:0 12px;border:0;border-radius:16px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:600}
+.pillbtn:hover{filter:brightness(.97)}
+.pillbtn.ghost{background:transparent;color:var(--muted);font-weight:500}
+.sheet.note .tchk{border-radius:50%}
+.sheet.note .wedit{min-height:96px}

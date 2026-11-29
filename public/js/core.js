@@ -181,6 +181,27 @@ function tableEval(grid, hasHead) {
     return v === null ? '#ERR' : fmtTableNum(v, !!unit) + unit;
   };
 }
+// Texte brut d'une note, sans syntaxe : pour les cartes de la liste (tableaux lus ligne par ligne, calculs faits).
+function plainText(text) {
+  var lines = String(text || '').split('\n'), out = [];
+  for (var i = 0; i < lines.length; i++) {
+    if (TABLE_ROW.test(lines[i])) {
+      var rows = [];
+      while (i < lines.length && TABLE_ROW.test(lines[i])) rows.push(lines[i++]);
+      i--;
+      var grid = rows.map(tableCells), head = false;
+      if (grid.length > 1 && grid[1].every(function (c) { return /^:?-{2,}:?$/.test(c); })) { head = true; grid.splice(1, 1); }
+      var calc = tableEval(grid, head);
+      out.push(grid.map(function (cells, r) {
+        return cells.map(function (t, c) { var v = r > 0 || !head ? calc(c, r) : null; return v !== null ? v : t; }).filter(Boolean).join(' · ');
+      }).filter(Boolean).join(' — '));
+    } else out.push(lines[i]);
+  }
+  return out.join('\n')
+    .replace(/^(#{1,3} |[-*] |\d+\. |> )/gm, '').replace(/^---$/gm, '')
+    .replace(/\[\[([^\[\]\n]+)\]\]/g, '$1').replace(/\[([^\]\n]+)\]\(https?:\/\/[^)\s]+\)/g, '$1')
+    .replace(/\*\*|~~|`/g, '').replace(/(^|[\s(])\*([^*\s][^*\n]*?)\*(?=$|[\s.,;:!?)])/g, '$1$2');
+}
 function tableHtml(rows, selfId) {
   var grid = rows.map(tableCells), head = false;
   // La rangée « --- » sous les titres ne compte pas : les titres sont la rangée 1.

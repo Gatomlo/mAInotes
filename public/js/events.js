@@ -374,6 +374,14 @@ function wTableDo(el, fn) {
   if (next) wPlace(next);
   wAfter(tg);
 }
+ACTIONS['task-ins'] = function (el) { if (wOf(el.dataset.target)) wTask(el.dataset.target); else toast('La tâche se crée depuis le bloc Tâches.'); };
+ACTIONS['atodo-add'] = function () {
+  var inp = $('#atodoin'), t = inp ? inp.value.trim() : '';
+  if (!t) { if (inp) inp.focus(); return; }
+  add.todos = (add.todos || []).concat([t.slice(0, 300)]);
+  renderAddTodos(true);
+};
+ACTIONS['atodo-del'] = function (el) { add.todos = (add.todos || []).filter(function (x, i) { return i !== +el.dataset.id; }); renderAddTodos(); };
 ACTIONS['wf-pick'] = function (el) { wfPick(+el.dataset.i); };
 ACTIONS['wt-row'] = function (el) { wTableDo(el, function (c) { return wTable.row(c); }); };
 ACTIONS['wt-col'] = function (el) { wTableDo(el, function (c) { return wTable.col(c); }); };
@@ -629,6 +637,7 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape') { var open = $('.slashm:not([hidden])'); if (open) { open.hidden = true; e.stopPropagation(); } }
 }, true);
 document.addEventListener('keydown', function (e) {
+  if (e.target.id === 'atodoin' && e.key === 'Enter') { e.preventDefault(); ACTIONS['atodo-add'](e.target); return; }
   if (e.target.id === 'todoin' && e.key === 'Enter') { e.preventDefault(); var b = $('[data-a="todo-add"]'); if (b) ACTIONS['todo-add'](b); }
 });
 document.addEventListener('change', function (e) {

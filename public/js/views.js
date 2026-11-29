@@ -53,6 +53,12 @@ function matchLabel(n, q) {
   if (norm(n.transcript).indexOf(nq) > -1) w.push('la transcription');
   if (norm(n.description).indexOf(nq) > -1) w.push("la description de l'image");
   if (norm(linksText(n)).indexOf(nq) > -1) w.push('un lien');
+  var c = nb(n.notebookId);
+  if (c && norm(c.name + ' ' + (c.desc || '')).indexOf(nq) > -1) w.push('le carnet');
+  if (n.tagIds.some(function (id) { var t = tagById(id); return t && norm(t.name).indexOf(nq) > -1; })) w.push('un tag');
+  if (norm(todosText(n)).indexOf(nq) > -1) w.push('une tâche');
+  if (!w.length && nq.split(/\s+/).length > 1) w.push('plusieurs champs');
+  else if (!w.length) w.push('une propriété');
   return w.length ? '<div class="match">' + I(IC.search, 13) + 'Trouvé dans ' + w.join(' et ') + '</div>' : '';
 }
 function headLine(n) {
@@ -145,7 +151,11 @@ function filtered(f) {
       var hit = f.tags.filter(function (t) { return n.tagIds.indexOf(t) > -1; }).length;
       if (f.tagMode === 'any' ? !hit : hit < f.tags.length) return false;
     }
-    if (nq && norm(n.title).indexOf(nq) < 0 && norm(noteText(n)).indexOf(nq) < 0) return false;
+    if (nq) {
+      // Chaque mot doit se trouver quelque part (titre, texte, carnet, tags, propriétés…), pas forcément au même endroit.
+      var hay = norm(n.title + '\n' + searchText(n));
+      if (!nq.split(/\s+/).every(function (w) { return hay.indexOf(w) > -1; })) return false;
+    }
     return true;
   }).sort(function (a, b) { return b.createdAt - a.createdAt; });
 }

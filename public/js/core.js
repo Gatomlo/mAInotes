@@ -72,6 +72,20 @@ function tagById(id) { return S.tags.filter(function (t) { return t.id === id; }
 function noteById(id) { return S.notes.filter(function (n) { return n.id === id; })[0] || null; }
 function linksText(n) { return (n.links || []).map(function (l) { return [l.title, l.description || l.summary, l.site].filter(Boolean).join(' '); }).join('\n'); }
 function todosText(n) { return (n.todos || []).map(function (t) { return t.text; }).join('\n'); }
+// Tout ce qui se cherche dans une note : texte, tâches, liens, mais aussi son carnet, ses tags, ses propriétés et les notes liées.
+function searchText(n) {
+  var c = nb(n.notebookId), out = [noteText(n), TYPE_LABEL[n.type] || ''];
+  if (c) { out.push(c.name, c.desc || ''); }
+  out.push(n.tagIds.map(function (id) { var t = tagById(id); return t ? t.name : ''; }).join(' '));
+  (c && c.properties || []).forEach(function (p) {
+    var v = n.props ? n.props[p.id] : undefined;
+    if (v === undefined || v === null || p.type === 'checkbox') return;
+    if (p.type === 'relation') out.push(relNotes(n, p).map(function (x) { return x.title; }).join(' '));
+    else out.push(String(v));
+  });
+  (n.todos || []).forEach(function (t) { if (t.assignee && userName(t.assignee)) out.push(userName(t.assignee)); });
+  return out.filter(Boolean).join('\n');
+}
 function noteText(n) { return [n.content, n.transcript, n.description, todosText(n), linksText(n), n.enrichment ? n.enrichment.explanation : ''].filter(Boolean).join('\n\n'); }
 // Fonction « Tâches » activable dans les réglages ; les données restent même désactivée.
 function tasksOn() { return !S.settings || !S.settings.features || S.settings.features.tasks !== false; }

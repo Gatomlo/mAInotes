@@ -54,8 +54,8 @@ function renderAdd() {
   var modes = (add.tab !== 'text' ? other('text', 'Écrire une note') : '') + (add.tab !== 'voice' ? other('voice', 'Enregistrer un vocal') : '') + (add.tab !== 'image' ? other('image', 'Ajouter une image') : '');
   var body = '', go = '';
   if (add.tab === 'text') {
-    var tpl = templatesOn() ? '<div class="tpls" role="group" aria-label="Modèles"><span class="l" style="margin:0">Modèle</span>' + TEMPLATES.map(function (t) { return '<button type="button" class="fchip tag" data-a="tpl" data-id="' + t.id + '" aria-pressed="' + (add.tpl === t.id) + '">' + esc(t.name) + '</button>'; }).join('') + '</div>' + (add.todos && add.todos.length ? '<div class="help"><span>' + plural(add.todos.length, 'tâche sera ajoutée', 'tâches seront ajoutées') + ' avec la note (modifiables ensuite).</span></div>' : '') : '';
-    body = tpl + '<div class="addtext"><label class="sr" for="ntext">Votre note</label>' + blocksBar('ntext') + '<textarea id="ntext" class="field big" rows="6" placeholder="Écrivez librement…" autofocus>' + esc(add.text) + '</textarea>' + slashMenu('ntext') + '</div>' + mentionPicker();
+    var tpl = templatesOn() ? '<div class="tpls" role="group" aria-label="Modèles"><span class="l" style="margin:0">Modèle</span>' + TEMPLATES.map(function (t) { return '<button type="button" class="fchip tag" data-a="tpl" data-id="' + t.id + '" aria-pressed="' + (add.tpl === t.id) + '">' + esc(t.name) + '</button>'; }).join('') + '</div>' : '';
+    body = tpl + '<div class="addtext"><label class="sr" for="ntext">Votre note</label>' + blocksBar('ntext') + '<textarea id="ntext" class="field big" rows="6" placeholder="Écrivez librement…" autofocus>' + esc(add.text) + '</textarea>' + slashMenu('ntext') + '</div>' + mentionPicker() + addTodosHtml();
     go = '<button class="btn primary" data-a="add-text">' + I(IC.check, 20) + 'Enregistrer</button>';
   } else if (add.tab === 'voice') {
     var on = add.rec && add.rec.on;
@@ -103,9 +103,26 @@ function addEnrich() {
   return box.checked === (S.settings.trigger.enrich === 'auto') ? undefined : box.checked;
 }
 
+// Tâches d'une nouvelle note : listées sous l'éditeur, créées avec la note (modifiables ensuite : date, personne).
+function addTodosHtml() {
+  if (!tasksOn()) return '';
+  var list = (add.todos || []).map(function (t, i) {
+    return '<li class="todo"><span class="ttx">' + esc(t) + '</span><button type="button" class="iconbtn" data-a="atodo-del" data-id="' + i + '" aria-label="Retirer la tâche : ' + esc(t) + '">' + I(IC.x, 18) + '</button></li>';
+  }).join('');
+  return '<div id="addtodos"><div class="l">Tâches' + ((add.todos || []).length ? ' · ' + (add.todos || []).length : '') + '</div>' + (list ? '<ul class="todos">' + list + '</ul>' : '') +
+    '<div class="todo-add"><input id="atodoin" class="field" maxlength="300" placeholder="Ajouter une tâche…" aria-label="Nouvelle tâche" enterkeyhint="done"><button type="button" class="btn" data-a="atodo-add">Ajouter</button></div></div>';
+}
+function renderAddTodos(focus) {
+  var box = $('#addtodos');
+  if (!box) return;
+  var tmp = document.createElement('div');
+  tmp.innerHTML = addTodosHtml();
+  box.parentNode.replaceChild(tmp.firstChild, box);
+  if (focus && $('#atodoin')) $('#atodoin').focus();
+}
 function addText() {
   var t = $('#ntext').value.trim();
-  if (!t) { toast('La note est vide.'); return; }
+  if (!t && !(add.todos && add.todos.length)) { toast('La note est vide.'); return; }
   queueNote({ type: 'text', content: t, todos: add.todos && add.todos.length ? add.todos : undefined, notebookId: $('#addcat').value, enrich: addEnrich(), read: addRead() });
   closeModal();
   toast(online ? 'Note ajoutée' : 'Note enregistrée sur l\'appareil');
@@ -281,7 +298,7 @@ function openDetail(id, edit) {
     (busy ? '<div class="status">' + I(IC.spark) + 'Analyse en cours…</div>' : '') +
     (n.status === 'error' && n.error ? '<div class="err">' + esc(n.error) + '</div>' : '') +
     (n.status === 'pending' && (n.pendingReason === 'budget' || n.pendingReason === 'config' || n.pendingReason === 'quota') ? '<div class="err">' + esc((n.error || 'Analyse en attente.').replace(/ Nouvel essai.*$/, '')) + (n.retryAt ? ' Nouvel essai automatique à ' + new Date(n.retryAt).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) + '.' : '') + '</div>' : '') +
-    media + fields + (n.type !== 'synthesis' ? mentionPicker() : '') +
+    media + fields + (n.type !== 'synthesis' ? mentionPicker() : '') + (n.type === 'text' ? todosHtml(n) : '') +
     (n.type !== 'synthesis' && tasksOn() ? '<div><label class="l" for="d-due">Date limite</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="d-due" class="field" type="date" value="' + esc(n.due || '') + '" style="max-width:200px" aria-label="Date limite"><input id="d-time" class="field" type="time" value="' + esc(n.dueTime || '') + '" style="max-width:140px" aria-label="Heure (facultative)"></div><div class="help"><span>Les tâches de la note héritent de cette date, sauf si elles ont la leur.</span></div></div>' : '') +
     linksBlock +
     (n.type !== 'synthesis' ? '<div><label class="l" for="d-cat">Carnet</label><select id="d-cat" class="field">' + opts + '</select>' + (n.notebookChosen ? '<div class="help"><span>Carnet choisi à la création : l\'IA ne le change pas.</span></div>' : '') + '</div>' +
@@ -394,7 +411,7 @@ function todosHtml(n) {
 }
 function refreshTodos(n) {
   var box = $('#todobox');
-  if (!box || modal !== 'detail' || curId !== n.id || detailEdit) return;
+  if (!box || modal !== 'detail' || curId !== n.id) return;
   var tmp = document.createElement('div');
   tmp.innerHTML = todosHtml(n);
   box.parentNode.replaceChild(tmp.firstChild, box);
@@ -466,7 +483,7 @@ function blocksBar(target) {
   var btn = function (kind, label, ico, key, extra) { return '<button type="button" data-a="' + (extra || 'blk') + '" data-id="' + kind + '" data-target="' + target + '" aria-label="' + label + '" title="' + label + (key ? ' (' + key + ')' : '') + '"><span class="bi">' + ico + '</span><span class="bt">' + label + '</span></button>'; };
   var inl = INLINES.map(function (b) { return btn(b[0], b[1], b[2], b[3], 'fmt'); }).join('');
   var blk = BLOCKS.map(function (b) { return btn(b[0], b[2], b[3]); }).join('');
-  var rest = btn('table', 'Tableau', '▦', '', 'table-ins') + (linksOn() ? btn('mention', 'Lier une note', '@', '', 'mention-open') : '') + '';
+  var rest = btn('table', 'Tableau', '▦', '', 'table-ins') + (tasksOn() ? btn('task', 'Tâche', '☑', '', 'task-ins') : '') + (linksOn() ? btn('mention', 'Lier une note', '@', '', 'mention-open') : '') + '';
   return '<div class="btools" role="toolbar" aria-label="Mise en forme" data-target="' + target + '"><div class="bgrp">' + inl + '</div><div class="bgrp">' + blk + '</div><div class="bgrp">' + rest + '</div></div>';
 }
 function previewOn() { try { var v = localStorage.getItem('mainotes-preview'); return v === null ? window.matchMedia('(min-width:760px)').matches : v === '1'; } catch (e) { return false; } }
@@ -479,7 +496,7 @@ function initPreview(target) {
   box.innerHTML = ta.value.trim() ? previewHtml(ta.value, target === 'd-content' ? curId : null) : '<p class="muted">L\'aperçu apparaît ici.</p>';
 }
 function slashMenu(target) {
-  return '<div class="slashm" id="slashm-' + target + '" hidden role="menu" aria-label="Insérer un bloc">' + BLOCKS.map(function (b) { return '<button type="button" role="menuitem" data-a="blk" data-slash="1" data-id="' + b[0] + '" data-target="' + target + '"><i>' + b[3] + '</i>' + b[2] + '</button>'; }).join('') + '<button type="button" role="menuitem" data-a="table-ins" data-slash="1" data-target="' + target + '"><i>▦</i>Tableau</button>' + (linksOn() ? '<button type="button" role="menuitem" data-a="mention-open" data-slash="1" data-target="' + target + '"><i>@</i>Lier une note</button>' : '') + '</div>' +
+  return '<div class="slashm" id="slashm-' + target + '" hidden role="menu" aria-label="Insérer un bloc">' + BLOCKS.map(function (b) { return '<button type="button" role="menuitem" data-a="blk" data-slash="1" data-id="' + b[0] + '" data-target="' + target + '"><i>' + b[3] + '</i>' + b[2] + '</button>'; }).join('') + '<button type="button" role="menuitem" data-a="table-ins" data-slash="1" data-target="' + target + '"><i>▦</i>Tableau</button>' + (tasksOn() ? '<button type="button" role="menuitem" data-a="task-ins" data-slash="1" data-target="' + target + '"><i>☑</i>Tâche</button>' : '') + (linksOn() ? '<button type="button" role="menuitem" data-a="mention-open" data-slash="1" data-target="' + target + '"><i>@</i>Lier une note</button>' : '') + '</div>' +
     '';
 }
 // Applique un bloc sur la ligne du curseur (ou le retire s'il y est déjà).

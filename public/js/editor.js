@@ -366,6 +366,35 @@ function wfPick(i) {
   wAfter(root.dataset.target);
 }
 
+/* ---------- Tâche depuis l'éditeur : la ligne du curseur devient une tâche de la note ---------- */
+function wTask(target) {
+  var root = wOf(target);
+  if (!root) return;
+  root.focus();
+  var m = $('#slashm-' + target); if (m) m.hidden = true;
+  var sel = document.getSelection(), a = sel.anchorNode, el = a && (a.nodeType === 3 ? a.parentNode : a);
+  var li = el && el.closest ? el.closest('li') : null, text = '';
+  if (li && root.contains(li)) {
+    text = wInlineMd(li).replace(/\n/g, ' ').trim();
+    var list = li.parentNode;
+    li.remove();
+    if (!list.children.length) list.remove();
+  } else {
+    var b = wBlockOf(root);
+    if (b && b.tagName !== 'TABLE' && b.tagName !== 'HR') {
+      text = wInlineMd(b).replace(/\n/g, ' ').trim();
+      if (text) { var np = document.createElement('p'); np.innerHTML = '<br>'; b.parentNode.replaceChild(np, b); wPlace(np); }
+    }
+  }
+  if (text === '/') text = '';
+  text = text.replace(/\[\[([^\]]+)\]\]/g, '$1').replace(/\*\*|~~|`/g, '').slice(0, 300);
+  wAfter(target);
+  var inp = $(target === 'ntext' ? '#atodoin' : '#todoin');
+  if (!text) { if (inp) { inp.scrollIntoView({ block: 'nearest' }); inp.focus(); } else toast('Écrivez le texte de la tâche, puis touchez ☑.'); return; }
+  if (target === 'ntext') { add.todos = (add.todos || []).concat([text]); renderAddTodos(); toast('Tâche ajoutée'); }
+  else { todoCall(curId, 'POST', '', { text: text }); toast('Tâche ajoutée'); }
+}
+
 /* ---------- Événements de l'éditeur ---------- */
 document.addEventListener('mousedown', function (e) {
   // Les boutons de mise en forme ne volent pas le curseur de l'éditeur.

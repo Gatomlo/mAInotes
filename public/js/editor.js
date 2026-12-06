@@ -328,7 +328,14 @@ var wActs = {
 };
 function wAfter(tg) { var root = wOf(tg); if (!root) return; wEnds(root); wCalc(root); wSync(tg); wUi(root); if (typeof scheduleAuto === 'function') scheduleAuto(); }
 // Barre « tableau » : visible seulement quand le curseur est dans un tableau.
-function wUi(root) { var bar = $('#wtb-' + root.dataset.target); if (bar) bar.hidden = !wCell(root); }
+function wUi(root) {
+  var bar = $('#wtb-' + root.dataset.target);
+  if (!bar) return;
+  bar.hidden = !wCell(root);
+  // La barre du tableau se colle juste sous la barre de mise en forme quand on défile.
+  var bt = bar.previousElementSibling;
+  if (!bar.hidden && bt && bt.classList.contains('btools')) bar.style.top = ((parseFloat(getComputedStyle(bt).top) || 0) + bt.offsetHeight) + 'px';
+}
 
 /* ---------- Menu des formules : s'ouvre quand on tape « = » au début d'une cellule ---------- */
 var WF = [

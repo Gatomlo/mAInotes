@@ -796,7 +796,7 @@ body.carmode .sfoot .btn{height:64px!important;min-height:64px!important;font-si
 .wedit .wtable td.num{text-align:right;font-variant-numeric:tabular-nums}
 .wedit .wtable td[data-f]{font-weight:700}
 .wedit .wtable td:focus,.wedit .wtable th:focus{outline:2px solid var(--accent);outline-offset:-2px}
-.wtbar{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.wtbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px;padding:4px 0;position:sticky;top:0;z-index:3;background:var(--surface)}
 .wtbar[hidden]{display:none}
 .wtbar button{height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:13px;font-weight:600}
 .wtbar button:last-child{color:var(--danger,#b3261e)}

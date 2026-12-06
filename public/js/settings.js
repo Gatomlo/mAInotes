@@ -255,15 +255,18 @@ function saveSettings(extra) {
 }
 
 /* ---------- Compte ---------- */
-// Version affichée : celle du serveur et celle que l'appareil a en mémoire (pour savoir si une mise à jour est en attente).
+// Version affichée : le code réellement chargé dans cette page, la copie hors connexion de l'appareil et la version du serveur.
 function renderVersion() {
   var el = $('#vertxt');
   if (!el) return;
-  var num = function (t) { var m = /mainotes-v(\d+)/.exec(t || ''); return m ? 'v' + m[1] : '?'; };
-  var local = window.caches && caches.keys ? caches.keys().then(function (ks) { return num(ks.filter(function (k) { return /^mainotes-v\d+$/.test(k); }).sort().pop()); }) : Promise.resolve('?');
-  var server = fetch('sw.js', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(num).catch(function () { return '?'; });
-  Promise.all([local, server]).then(function (v) {
-    el.innerHTML = 'Sur cet appareil : <b>' + v[0] + '</b> · sur le serveur : <b>' + v[1] + '</b>.' + (v[0] !== v[1] && v[0] !== '?' && v[1] !== '?' ? ' Une mise à jour est disponible : fermez puis rouvrez l\'application (ou Ctrl + Maj + R).' : '');
+  var num = function (t) { var m = /mainotes-v(\d+)/.exec(t || ''); return m ? +m[1] : 0; };
+  var cache = window.caches && caches.keys ? caches.keys().then(function (ks) { return Math.max.apply(null, [0].concat(ks.map(num))); }) : Promise.resolve(0);
+  var server = fetch('sw.js', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(num).catch(function () { return 0; });
+  Promise.all([cache, server]).then(function (v) {
+    var late = v[1] && APP_BUILD < v[1];
+    el.innerHTML = 'Code chargé : <b>v' + APP_BUILD + '</b> · serveur : <b>' + (v[1] ? 'v' + v[1] : '?') + '</b> · copie hors connexion : v' + (v[0] || '?') + '.' +
+      (late ? ' <b>Une mise à jour est disponible</b> : fermez puis rouvrez l\'application.' : v[1] ? ' Vous êtes à jour.' : '') +
+      (!late && v[0] && v[0] < APP_BUILD ? ' <span class="muted">(La copie hors connexion se met à jour toute seule ; elle ne sert que sans réseau.)</span>' : '');
   });
 }
 function renderAccount() {

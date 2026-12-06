@@ -131,12 +131,35 @@ function wMd(root) {
 function wUnmark(r) { var m = /^(?:\*\*|\*|~~|`)+\s*(=[^]*?)\s*(?:\*\*|\*|~~|`)+$/.exec(r); return m ? m[1] : r; }
 function wRaw(td) { return wUnmark((td.dataset.f || wInlineMd(td)).replace(/\s*\n\s*/g, ' ').trim()); }
 // Recalcule les cellules « =… » (sauf celle qu'on est en train de modifier).
-function wCalc(root) {
-  var info = Array.prototype.map.call(root.querySelectorAll('table'), function (tb) {
+function wInfo(root) {
+  return Array.prototype.map.call(root.querySelectorAll('table'), function (tb) {
     var rows = Array.prototype.slice.call(tb.rows);
     var head = !!(rows.length && rows[0].cells.length && rows[0].cells[0].tagName === 'TH');
     return { rows: rows, head: head, name: wTableName(tb), grid: rows.map(function (r) { return Array.prototype.slice.call(r.cells).map(wRaw); }) };
   });
+}
+// Aperçu en direct d'une formule en cours d'écriture : résultat, et valeur lue dans chaque cellule citée.
+function wPreview(root, cell) {
+  var info = wInfo(root), env = tableEnv(info), tb = cell.closest('table');
+  var ti = Array.prototype.indexOf.call(root.querySelectorAll('table'), tb), r = Array.prototype.indexOf.call(tb.rows, cell.parentNode), c = cell.cellIndex;
+  var raw = info[ti].grid[r][c];
+  if (raw.charAt(0) !== '=' || raw.length < 2) return '';
+  var res = env(ti, c, r), parts = [], re = /(?:T(\d+)|\[([^\]\n]+)\])?\.?\b([A-Z])(\d+)\b/g, m;
+  var seen = {};
+  while ((m = re.exec(raw.slice(1)))) {
+    var t = ti;
+    if (m[1]) t = +m[1] - 1;
+    else if (m[2]) { t = -1; info.forEach(function (x, k) { if (t < 0 && x.name && x.name.toLowerCase() === m[2].trim().toLowerCase()) t = k; }); }
+    var label = (m[2] ? '[' + m[2] + '].' : m[1] ? 'T' + m[1] + '.' : '') + m[3] + m[4];
+    if (seen[label]) continue; seen[label] = 1;
+    if (t < 0 || !info[t]) { parts.push(label + ' : tableau introuvable'); continue; }
+    var v = env.value(t, m[3].charCodeAt(0) - 65, +m[4] - 1);
+    parts.push(label + ' = ' + (v === null ? 'pas un nombre' : fmtTableNum(v)));
+  }
+  return 'Résultat : ' + (res === null ? '' : res) + (parts.length ? ' (' + parts.join(' ; ') + ')' : '');
+}
+function wCalc(root) {
+  var info = wInfo(root);
   var env = tableEnv(info);
   info.forEach(function (it, ti) {
     var cap = root.querySelectorAll('table')[ti].caption;
@@ -394,7 +417,14 @@ function wUi(root) {
   var wc = wCell(root);
   bar.hidden = !wc;
   var hint = bar.querySelector('.wthint');
-  if (hint) hint.hidden = !(wc && wc.tagName === 'TD' && wc.textContent.charAt(0) === '=');
+  if (hint) {
+    var isF = !!(wc && wc.tagName === 'TD' && wc.textContent.charAt(0) === '=');
+    hint.hidden = !isF;
+    if (isF) {
+      var pv = ''; try { pv = wPreview(root, wc); } catch (e) { /* rien */ }
+      hint.innerHTML = 'Cliquez sur les cellules à utiliser (ou glissez pour une plage), tapez + − * / entre elles, puis quittez la cellule.' + (pv ? '<br><b>' + esc(pv) + '</b>' : '');
+    }
+  }
   root.classList.toggle('wf-on', !!wFormulaCell(root));
   // La barre du tableau se colle juste sous la barre de mise en forme quand on défile.
   var bt = bar.previousElementSibling;

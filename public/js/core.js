@@ -229,6 +229,7 @@ function tableEnv(list) {
     return v === null ? '#ERR' : fmtTableNum(v, !!unit) + unit;
   };
   display.list = list;
+  display.value = value; // valeur numérique d'une cellule (null : pas un nombre)
   return display;
 }
 // Évalue les cellules « =… » d'un tableau ; renvoie, par cellule, le texte à afficher.

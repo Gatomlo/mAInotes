@@ -255,6 +255,17 @@ function saveSettings(extra) {
 }
 
 /* ---------- Compte ---------- */
+// Version affichée : celle du serveur et celle que l'appareil a en mémoire (pour savoir si une mise à jour est en attente).
+function renderVersion() {
+  var el = $('#vertxt');
+  if (!el) return;
+  var num = function (t) { var m = /mainotes-v(\d+)/.exec(t || ''); return m ? 'v' + m[1] : '?'; };
+  var local = window.caches && caches.keys ? caches.keys().then(function (ks) { return num(ks.filter(function (k) { return /^mainotes-v\d+$/.test(k); }).sort().pop()); }) : Promise.resolve('?');
+  var server = fetch('sw.js', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(num).catch(function () { return '?'; });
+  Promise.all([local, server]).then(function (v) {
+    el.innerHTML = 'Sur cet appareil : <b>' + v[0] + '</b> · sur le serveur : <b>' + v[1] + '</b>.' + (v[0] !== v[1] && v[0] !== '?' && v[1] !== '?' ? ' Une mise à jour est disponible : fermez puis rouvrez l\'application (ou Ctrl + Maj + R).' : '');
+  });
+}
 function renderAccount() {
   accountLoaded = true;
   $('#view-account').innerHTML = '<p class="sub">Chargement…</p>';
@@ -266,6 +277,7 @@ function renderAccount() {
       (u.mustChangePassword ? '<div class="banner warn">Votre mot de passe a été défini par l\'administrateur : choisissez-en un nouveau ci-dessous.</div>' : '') +
       '<div class="panel" id="installpanel"></div>' +
       '<div id="notifybox"></div>' +
+      '<div class="panel" id="verbox"><h3>Version de l\'application</h3><p class="sub" style="margin:0" id="vertxt">Vérification…</p></div>' +
       '<form class="panel" id="f-profile"><h3>Profil</h3>' +
       '<div><label class="l" for="acc-name">Nom affiché</label><input id="acc-name" class="field" maxlength="80" value="' + esc(u.name) + '" autocomplete="name"></div>' +
       '<div><label class="l" for="acc-login">Identifiant de connexion</label><input id="acc-login" class="field" maxlength="120" value="' + esc(u.login) + '" autocomplete="username"></div>' +
@@ -294,6 +306,7 @@ function renderAccount() {
       '<div class="actions"><button type="submit" class="btn danger">Supprimer définitivement</button></div></form>';
     bindAccountForms(u);
     renderInstall();
+    renderVersion();
     renderNotify();
     accordionize($('#view-account'));
   }, function (e) { $('#view-account').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });

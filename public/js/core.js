@@ -179,7 +179,11 @@ function tableScan(text) {
 }
 function tableEnv(list) {
   var cache = {}, busy = {};
-  var cellAt = function (t, c, r) { var g = list[t] && list[t].grid; return g && g[r] && g[r][c] !== undefined ? g[r][c] : ''; }; // r : index de rangée (0 = première)
+  var cellAt = function (t, c, r) {
+    var g = list[t] && list[t].grid, x = g && g[r] && g[r][c] !== undefined ? g[r][c] : '';
+    // Une formule en gras, italique… (« **=A2+B2** ») reste une formule.
+    return /^(?:\*\*|\*|~~|`)+\s*=/.test(x) ? x.replace(/^(?:\*\*|\*|~~|`)+\s*/, '').replace(/\s*(?:\*\*|\*|~~|`)+$/, '') : x;
+  }; // r : index de rangée (0 = première)
   var L = function (q) { return '{' + q + '}'; };
   function value(t, c, r) {
     var txt = cellAt(t, c, r);

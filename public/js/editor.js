@@ -78,7 +78,7 @@ function wInlineMd(node) {
   return s;
 }
 function wTableName(tb) { var c = tb.caption; return c ? c.textContent.replace(/[\s\u200b]+/g, ' ').trim() : ''; }
-function wCellMd(td) { return (td.dataset.f || wInlineMd(td)).replace(/\s*\n\s*/g, ' ').replace(/\|/g, '∣').trim(); }
+function wCellMd(td) { return wUnmark((td.dataset.f || wInlineMd(td)).replace(/\s*\n\s*/g, ' ').trim()).replace(/\|/g, '∣'); }
 function wBlockMd(node, lines) {
   if (node.nodeType === 3) { var t = node.nodeValue.replace(/ /g, ' '); if (t.trim()) lines.push(t.trim()); return; }
   if (node.nodeType !== 1) return;
@@ -127,7 +127,9 @@ function wMd(root) {
 }
 
 /* ---------- Tableaux : calculs et rangées ---------- */
-function wRaw(td) { return (td.dataset.f || wInlineMd(td)).replace(/\s*\n\s*/g, ' ').trim(); }
+// Une formule reste une formule même si la cellule est en gras, italique… (« **=A2+B2** » vaut « =A2+B2 »).
+function wUnmark(r) { var m = /^(?:\*\*|\*|~~|`)+\s*(=[^]*?)\s*(?:\*\*|\*|~~|`)+$/.exec(r); return m ? m[1] : r; }
+function wRaw(td) { return wUnmark((td.dataset.f || wInlineMd(td)).replace(/\s*\n\s*/g, ' ').trim()); }
 // Recalcule les cellules « =… » (sauf celle qu'on est en train de modifier).
 function wCalc(root) {
   var info = Array.prototype.map.call(root.querySelectorAll('table'), function (tb) {

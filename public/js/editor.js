@@ -288,7 +288,11 @@ function wInit(target) {
   var bar = document.createElement('div');
   bar.className = 'wtbar'; bar.id = 'wtb-' + target; bar.hidden = true;
   bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Tableau');
-  bar.innerHTML = [['wt-row', '+ Ligne'], ['wt-col', '+ Colonne'], ['wt-delrow', '− Ligne'], ['wt-delcol', '− Colonne'], ['wt-calc', 'ƒ Calcul'], ['wt-sort', '↕ Trier'], ['wt-total', '+ Total'], ['wt-euro', '€'], ['wt-del', 'Supprimer le tableau']].map(function (b) { return '<button type="button" data-a="' + b[0] + '" data-target="' + target + '">' + b[1] + '</button>'; })+ '<span class="wthint" hidden>Cliquez sur les cellules à utiliser (ou glissez pour une plage), tapez + − * / entre elles, puis quittez la cellule.</span>';
+  var wb = function (a, ico, label, title) { return '<button type="button" data-a="' + a + '" data-target="' + target + '" aria-label="' + (title || label) + '" title="' + (title || label) + '"><span class="bi">' + ico + '</span><span class="bt">' + label + '</span></button>'; };
+  bar.innerHTML = '<div class="bgrp">' + wb('wt-row', '＋', 'Ligne', 'Ajouter une ligne') + wb('wt-col', '＋', 'Colonne', 'Ajouter une colonne') + wb('wt-delrow', '－', 'Ligne', 'Supprimer la ligne') + wb('wt-delcol', '－', 'Colonne', 'Supprimer la colonne') + '</div>' +
+    '<div class="bgrp">' + wb('wt-calc', 'ƒ', 'Calcul', 'Écrire un calcul dans la cellule') + wb('wt-sort', '↕', 'Trier', 'Trier selon cette colonne') + wb('wt-total', 'Σ', 'Total', 'Ajouter une ligne de total') + wb('wt-euro', '€', 'Euro', 'Mettre ou retirer le € sur la colonne') + '</div>' +
+    '<div class="bgrp danger">' + wb('wt-del', '🗑', 'Supprimer', 'Supprimer le tableau') + '</div>' +
+    '<span class="wthint" hidden>Cliquez sur les cellules à utiliser (ou glissez pour une plage), tapez + − * / entre elles, puis quittez la cellule.</span>';
   ta.style.display = 'none';
   ta.parentNode.insertBefore(bar, ta);
   ta.parentNode.insertBefore(d, ta);
@@ -441,6 +445,13 @@ function wfPick(i) {
 }
 
 /* ---------- Tâche depuis l'éditeur : la ligne du curseur devient une tâche de la note ---------- */
+// Ouvre le formulaire « Ajouter une tâche » (absent de base) et y place le curseur.
+function openTaskForm(target) {
+  if (target === 'ntext') { add.todoForm = true; renderAddTodos(true); }
+  else { var n = noteById(curId); if (!n) return; todoForm = curId; refreshTodos(n); }
+  var inp = $(target === 'ntext' ? '#atodoin' : '#todoin');
+  if (inp) { inp.scrollIntoView({ block: 'nearest' }); inp.focus(); }
+}
 function wTask(target) {
   var root = wOf(target);
   if (!root) return;
@@ -463,8 +474,7 @@ function wTask(target) {
   if (text === '/') text = '';
   text = text.replace(/\[\[([^\]]+)\]\]/g, '$1').replace(/\*\*|~~|`/g, '').slice(0, 300);
   wAfter(target);
-  var inp = $(target === 'ntext' ? '#atodoin' : '#todoin');
-  if (!text) { if (inp) { inp.scrollIntoView({ block: 'nearest' }); inp.focus(); } else toast('Écrivez le texte de la tâche, puis touchez ☑.'); return; }
+  if (!text) { openTaskForm(target); return; }
   if (target === 'ntext') { add.todos = (add.todos || []).concat([text]); renderAddTodos(); toast('Tâche ajoutée'); }
   else { todoCall(curId, 'POST', '', { text: text }); toast('Tâche ajoutée'); }
 }

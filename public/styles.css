@@ -796,10 +796,6 @@ body.carmode .sfoot .btn{height:64px!important;min-height:64px!important;font-si
 .wedit .wtable td.num{text-align:right;font-variant-numeric:tabular-nums}
 .wedit .wtable td[data-f]{font-weight:700}
 .wedit .wtable td:focus,.wedit .wtable th:focus{outline:2px solid var(--accent);outline-offset:-2px}
-.wtbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px;padding:4px 0;position:sticky;top:0;z-index:3;background:var(--surface)}
-.wtbar[hidden]{display:none}
-.wtbar button{height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:13px;font-weight:600}
-.wtbar button:last-child{color:var(--danger,#b3261e)}
 .wedit .wtable td,.wedit .wtable th{height:38px}
 
 /* Tableau dans la miniature d'une note */
@@ -910,3 +906,16 @@ body.carmode .sfoot .btn{height:64px!important;min-height:64px!important;font-si
 .pinmk{display:inline-flex;color:var(--accent);margin-right:4px;vertical-align:-2px}
 .wthint{flex:1 0 100%;font-size:12.5px;color:var(--muted);padding:2px 2px 0}
 .wthint[hidden]{display:none}
+
+/* Barre du tableau : même présentation que la barre de mise en forme (groupes séparés, boutons discrets). */
+.wtbar{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:0 0 6px;padding:5px 0;position:sticky;top:0;z-index:3;background:var(--surface);border-block:1px solid var(--line)}
+.wtbar[hidden]{display:none}
+.wtbar .bgrp{display:flex;gap:2px;padding-right:8px;border-right:1px solid var(--line)}
+.wtbar .bgrp:last-of-type{border-right:0;padding-right:0}
+.wtbar button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;min-width:34px;padding:0 9px;border:0;border-radius:8px;background:transparent;color:var(--chip-ink);font-size:13px;font-weight:600}
+.wtbar button:hover{background:var(--chip)}
+.wtbar button:active{background:var(--accent-soft)}
+.wtbar .bi{font-weight:800}
+.wtbar .bt{font-weight:500}
+.wtbar .danger button{color:var(--danger,#b3261e)}
+@media (max-width:759px){.wtbar button{height:44px;min-width:44px}.wtbar .bt{display:none}.wtbar .bgrp{flex-wrap:nowrap}}

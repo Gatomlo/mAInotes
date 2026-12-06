@@ -382,7 +382,7 @@ function wTableDo(el, fn) {
   if (next) wPlace(next);
   wAfter(tg);
 }
-ACTIONS['task-ins'] = function (el) { if (wOf(el.dataset.target)) wTask(el.dataset.target); else toast('La tâche se crée depuis le bloc Tâches.'); };
+ACTIONS['task-ins'] = function (el) { if (wOf(el.dataset.target)) wTask(el.dataset.target); else openTaskForm(el.dataset.target); };
 ACTIONS['atodo-add'] = function () {
   var inp = $('#atodoin'), t = inp ? inp.value.trim() : '';
   if (!t) { if (inp) inp.focus(); return; }
@@ -424,6 +424,8 @@ ACTIONS['wt-row'] = function (el) { wTableDo(el, function (c) { return wTable.ro
 ACTIONS['wt-col'] = function (el) { wTableDo(el, function (c) { return wTable.col(c); }); };
 ACTIONS['wt-delrow'] = function (el) { wTableDo(el, function (c) { return wTable.delRow(c); }); };
 ACTIONS['wt-delcol'] = function (el) { wTableDo(el, function (c) { return wTable.delCol(c); }); };
+ACTIONS['todo-form'] = function (el) { openTaskForm(el.dataset.target || 'd-content'); };
+ACTIONS['atodo-form'] = function () { openTaskForm('ntext'); };
 ACTIONS['wt-calc'] = function (el) { wTableDo(el, function (c) { if (c.tagName === 'TD' && c.textContent.charAt(0) !== '=') c.textContent = '=' + c.textContent.replace(/^\s+$/, ''); return c; }); };
 ACTIONS['wt-sort'] = function (el) { wTableDo(el, function (c) { return wTable.sort(c); }); };
 ACTIONS['wt-total'] = function (el) { wTableDo(el, function (c) { return wTable.total(c); }); };

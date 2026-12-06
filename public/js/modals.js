@@ -110,8 +110,9 @@ function addTodosHtml() {
   var list = (add.todos || []).map(function (t, i) {
     return '<li class="todo"><span class="ttx">' + esc(t) + '</span><button type="button" class="iconbtn" data-a="atodo-del" data-id="' + i + '" aria-label="Retirer la tâche : ' + esc(t) + '">' + I(IC.x, 18) + '</button></li>';
   }).join('');
+  if (!list && !add.todoForm) return '<div id="addtodos" hidden></div>';
   return '<div id="addtodos"><div class="l">Tâches' + ((add.todos || []).length ? ' · ' + (add.todos || []).length : '') + '</div>' + (list ? '<ul class="todos">' + list + '</ul>' : '') +
-    '<div class="todo-add"><input id="atodoin" class="field" maxlength="300" placeholder="Ajouter une tâche…" aria-label="Nouvelle tâche" enterkeyhint="done"><button type="button" class="btn" data-a="atodo-add">Ajouter</button></div></div>';
+    (add.todoForm ? '<div class="todo-add"><input id="atodoin" class="field" maxlength="300" placeholder="Ajouter une tâche…" aria-label="Nouvelle tâche" enterkeyhint="done"><button type="button" class="btn" data-a="atodo-add">Ajouter</button></div>' : '<div class="actions"><button type="button" class="btn" data-a="atodo-form">+ Ajouter une tâche</button></div>') + '</div>';
 }
 function renderAddTodos(focus) {
   var box = $('#addtodos');
@@ -247,7 +248,7 @@ function openDetail(id, edit) {
   if (edit === undefined) edit = modal === 'detail' && curId === id ? detailEdit : false;
   var wasEdit = modal === 'detail' && curId === id && detailEdit;
   detailEdit = !!edit;
-  if (curId !== id) todoOpen = null;
+  if (curId !== id) { todoOpen = null; todoForm = null; }
   curId = id;
   modal = 'detail';
   detailSnap = JSON.parse(JSON.stringify(n));
@@ -392,7 +393,7 @@ function mentionList() {
   $('#mlist').innerHTML = list.length ? list.map(function (n) { return '<button type="button" data-a="mention-ins" data-id="' + n.id + '">' + esc(n.title) + '</button>'; }).join('') : '<div class="none muted">Aucune note trouvée</div>';
 }
 // Section « Tâches » de la fiche : cases à cocher, échéance, ajout.
-var todoOpen = null;
+var todoOpen = null, todoForm = null; // todoForm : id de la note dont le formulaire « Ajouter une tâche » est ouvert
 function todosHtml(n) {
   if (!tasksOn() || n.type === 'synthesis') return '';
   var today = todayStr();
@@ -412,10 +413,11 @@ function todosHtml(n) {
         '<button type="button" class="iconbtn" data-a="todo-del" data-id="' + n.id + '" data-tid="' + t.id + '" aria-label="Supprimer la tâche : ' + esc(t.text) + '">' + I(IC.x, 18) + '</button>') + editor + '</li>';
   }).join('');
   var s = todoStats(n);
-  if (!list && ro) return '';
+  var formOpen = todoForm === n.id;
+  if (!list && (ro || !formOpen)) return '<div id="todobox" hidden></div>'; // pas de formulaire de base : le bouton ☑ de la barre l'ouvre
   return '<div id="todobox"><div class="l">Tâches' + (s.total ? ' · ' + s.done + '/' + s.total : '') + '</div>' +
     (list ? '<ul class="todos">' + list + '</ul>' : '') +
-    (ro ? '' : '<div class="todo-add"><input id="todoin" class="field" maxlength="300" placeholder="Ajouter une tâche…" aria-label="Nouvelle tâche" enterkeyhint="done"><button type="button" class="btn" data-a="todo-add" data-id="' + n.id + '">Ajouter</button></div>') + '</div>';
+    (ro ? '' : !formOpen ? '<div class="actions"><button type="button" class="btn" data-a="todo-form" data-id="' + n.id + '">+ Ajouter une tâche</button></div>' : '<div class="todo-add"><input id="todoin" class="field" maxlength="300" placeholder="Ajouter une tâche…" aria-label="Nouvelle tâche" enterkeyhint="done"><button type="button" class="btn" data-a="todo-add" data-id="' + n.id + '">Ajouter</button></div>') + '</div>';
 }
 function refreshTodos(n) {
   var box = $('#todobox');

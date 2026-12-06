@@ -114,14 +114,14 @@ function richText(text, selfId) {
   var flush = function () { if (para.length) { out += '<p>' + inlineFmt(para.join('\n'), selfId) + '</p>'; para = []; } };
   var closeList = function () { if (list) { out += '</' + list + '>'; list = ''; } };
   var openList = function (kind) { if (list !== kind) { closeList(); out += '<' + kind + ' class="bul">'; list = kind; } };
-  var lines = text.split('\n');
+  var lines = text.split('\n'), tenv = tableEnv(tableScan(text)), tix = 0;
   for (var li = 0; li < lines.length; li++) {
     var line = lines[li], m;
     if (TABLE_ROW.test(line)) {
       var rows = [];
       while (li < lines.length && TABLE_ROW.test(lines[li])) rows.push(lines[li++]);
       li--;
-      flush(); closeList(); out += tableHtml(rows, selfId);
+      flush(); closeList(); out += tableHtml(rows, selfId, tenv, tix++);
       continue;
     }
     if ((m = /^(#{1,3}) (.*)$/.exec(line))) { flush(); closeList(); out += '<h3 class="bh bh' + m[1].length + '">' + inlineFmt(m[2], selfId) + '</h3>'; }
@@ -141,7 +141,7 @@ function richText(text, selfId) {
    | --- | --- | --- |              (facultatif) la rangée sous les titres
    | 12/11 | Robinet | 89,90 € |
    | Total | | =somme(C) |           « = » : calcul automatique. Colonnes A, B, C… ; rangées 1, 2, 3… (titres = rangée 1).
-   Dans un calcul : C (toute la colonne), C2 (une cellule), C2:C5 (une plage), + - * / ( ), somme, moyenne, min, max, arrondi, abs, si. */
+   Dans un calcul : C (toute la colonne), C2 (une cellule), C2:C5 (une plage), T1.C / T2.C2 / T2.C2:C5 (un autre tableau de la note, T1 = le premier), + - * / ( ), somme, moyenne, min, max, arrondi, abs, si. */
 function tableCells(line) {
   var t = line.trim().replace(/^\|/, '').replace(/\|$/, '');
   return t.split('|').map(function (c) { return c.trim(); });
@@ -155,57 +155,84 @@ function fmtTableNum(v, money) {
   if (v === null || v === undefined) return '#ERR';
   return Number(v).toLocaleString('fr-BE', { minimumFractionDigits: money || !Number.isInteger(v) ? 2 : 0, maximumFractionDigits: 2 });
 }
-// Évalue les cellules « =… » d'un tableau ; renvoie, par cellule, le texte à afficher.
-function tableEval(grid, hasHead) {
+// Prépare le calcul de tous les tableaux d'une note : T1, T2… (dans l'ordre du texte) peuvent se citer entre eux.
+function tableParse(rows) {
+  var grid = rows.map(tableCells), head = false;
+  if (grid.length > 1 && grid[1].every(function (c) { return /^:?-{2,}:?$/.test(c); })) { head = true; grid.splice(1, 1); }
+  return { grid: grid, head: head };
+}
+function tableScan(text) {
+  var lines = String(text || '').split('\n'), list = [];
+  for (var i = 0; i < lines.length; i++) {
+    if (!TABLE_ROW.test(lines[i])) continue;
+    var rows = [];
+    while (i < lines.length && TABLE_ROW.test(lines[i])) rows.push(lines[i++]);
+    i--;
+    list.push(tableParse(rows));
+  }
+  return list;
+}
+function tableEnv(list) {
   var cache = {}, busy = {};
-  var cellAt = function (c, r) { return grid[r] && grid[r][c] !== undefined ? grid[r][c] : ''; }; // r : index de rangée (0 = première)
-  var addr = function (name) { var m = /^([A-Z])(\d+)$/.exec(name); return m ? [m[1].charCodeAt(0) - 65, +m[2] - 1] : null; };
-  function value(c, r) {
-    var txt = cellAt(c, r);
+  var cellAt = function (t, c, r) { var g = list[t] && list[t].grid; return g && g[r] && g[r][c] !== undefined ? g[r][c] : ''; }; // r : index de rangée (0 = première)
+  var L = function (q) { return '{' + q + '}'; };
+  function value(t, c, r) {
+    var txt = cellAt(t, c, r);
     if (txt.charAt(0) !== '=') return tableNum(txt);
-    var key = c + ':' + r;
+    var key = t + ':' + c + ':' + r;
     if (key in cache) return cache[key];
     if (busy[key]) return null;
     busy[key] = true;
     var res = null;
     try {
-      var src = txt.slice(1).replace(/(^|[^A-Za-z0-9{])(?:([A-Z])(\d+):([A-Z])(\d+)|([A-Z])(\d+)(?![A-Za-z0-9])|([A-Z])(?![A-Za-z0-9(]))/g, function (m, pre, c1, r1, c2, r2, c3, r3, c4) {
-        var refs = [], i, j;
+      // Colonne (C), cellule (C2) ou plage (C2:C5), dans ce tableau ou dans un autre (T1.C, T2.C2, T2.C2:C5).
+      var src = txt.slice(1).replace(/(^|[^A-Za-z0-9{])(?:T(\d+)\.)?(?:([A-Z])(\d+):([A-Z])(\d+)|([A-Z])(\d+)(?![A-Za-z0-9])|([A-Z])(?![A-Za-z0-9(]))/g, function (m, pre, tn, c1, r1, c2, r2, c3, r3, c4) {
+        var tt = tn ? +tn - 1 : t, tp = tn ? 'T' + tn + '.' : '', refs = [], i, j;
+        if (!list[tt]) throw new Error('Tableau inconnu');
         if (c1) {
           var a = c1.charCodeAt(0) - 65, b = c2.charCodeAt(0) - 65, x = +r1 - 1, y = +r2 - 1;
-          for (i = Math.min(a, b); i <= Math.max(a, b); i++) for (j = Math.min(x, y); j <= Math.max(x, y) && refs.length < 500; j++) refs.push(tableColName(i) + (j + 1));
-          return pre + (refs.length ? refs.map(function (q) { return '{' + q + '}'; }).join(';') : '0');
+          for (i = Math.min(a, b); i <= Math.max(a, b); i++) for (j = Math.min(x, y); j <= Math.max(x, y) && refs.length < 500; j++) refs.push(tp + tableColName(i) + (j + 1));
+          return pre + (refs.length ? refs.map(L).join(';') : '0');
         }
-        if (c3) return pre + '{' + c3 + r3 + '}';
-        var col = c4.charCodeAt(0) - 65;
-        for (j = hasHead ? 1 : 0; j < grid.length; j++) if (cellAt(col, j).charAt(0) !== '=' && tableNum(cellAt(col, j)) !== null) refs.push(tableColName(col) + (j + 1));
-        return pre + (refs.length ? refs.map(function (q) { return '{' + q + '}'; }).join(';') : '0');
+        if (c3) return pre + L(tp + c3 + r3);
+        var col = c4.charCodeAt(0) - 65, g = list[tt].grid;
+        for (j = list[tt].head ? 1 : 0; j < g.length; j++) if (cellAt(tt, col, j).charAt(0) !== '=' && tableNum(cellAt(tt, col, j)) !== null) refs.push(tp + tableColName(col) + (j + 1));
+        return pre + (refs.length ? refs.map(L).join(';') : '0');
       });
-      res = Formula.run(Formula.parse(src), function (name) { var a2 = addr(name); var v = a2 ? value(a2[0], a2[1]) : null; return v === null ? 0 : v; });
+      res = Formula.run(Formula.parse(src), function (name) {
+        var m = /^(?:T(\d+)\.)?([A-Z])(\d+)$/.exec(name);
+        var v = m ? value(m[1] ? +m[1] - 1 : t, m[2].charCodeAt(0) - 65, +m[3] - 1) : null;
+        return v === null ? 0 : v;
+      });
     } catch (e) { res = null; }
     busy[key] = false;
     cache[key] = res;
     return res;
   }
-  return function (c, r) {
-    var txt = cellAt(c, r);
+  return function (t, c, r) {
+    var txt = cellAt(t, c, r);
     if (txt.charAt(0) !== '=') return null;
-    var v = value(c, r), unit = '';
-    for (var j = 0; j < grid.length; j++) if (/€/.test(cellAt(c, j)) && cellAt(c, j).charAt(0) !== '=') { unit = ' €'; break; }
+    var v = value(t, c, r), unit = '', g = list[t].grid;
+    for (var j = 0; j < g.length; j++) if (/€/.test(cellAt(t, c, j)) && cellAt(t, c, j).charAt(0) !== '=') { unit = ' €'; break; }
     return v === null ? '#ERR' : fmtTableNum(v, !!unit) + unit;
   };
 }
+// Évalue les cellules « =… » d'un tableau ; renvoie, par cellule, le texte à afficher.
+// Avec env (tableEnv de toute la note) et idx (rang du tableau), il peut citer les autres tableaux.
+function tableEval(grid, hasHead, env, idx) {
+  if (!env) { env = tableEnv([{ grid: grid, head: hasHead }]); idx = 0; }
+  return function (c, r) { return env(idx, c, r); };
+}
 // Texte brut d'une note, sans syntaxe : pour les cartes de la liste (tableaux lus ligne par ligne, calculs faits).
 function plainText(text) {
-  var lines = String(text || '').split('\n'), out = [];
+  var lines = String(text || '').split('\n'), out = [], env = tableEnv(tableScan(text)), ti = 0;
   for (var i = 0; i < lines.length; i++) {
     if (TABLE_ROW.test(lines[i])) {
       var rows = [];
       while (i < lines.length && TABLE_ROW.test(lines[i])) rows.push(lines[i++]);
       i--;
-      var grid = rows.map(tableCells), head = false;
-      if (grid.length > 1 && grid[1].every(function (c) { return /^:?-{2,}:?$/.test(c); })) { head = true; grid.splice(1, 1); }
-      var calc = tableEval(grid, head);
+      var tp = tableParse(rows), grid = tp.grid, head = tp.head;
+      var calc = tableEval(grid, head, env, ti++);
       out.push(grid.map(function (cells, r) {
         return cells.map(function (t, c) { var v = r > 0 || !head ? calc(c, r) : null; return v !== null ? v : t; }).filter(Boolean).join(' · ');
       }).filter(Boolean).join(' — '));
@@ -216,11 +243,10 @@ function plainText(text) {
     .replace(/\[\[([^\[\]\n]+)\]\]/g, '$1').replace(/\[([^\]\n]+)\]\(https?:\/\/[^)\s]+\)/g, '$1')
     .replace(/\*\*|~~|`/g, '').replace(/(^|[\s(])\*([^*\s][^*\n]*?)\*(?=$|[\s.,;:!?)])/g, '$1$2');
 }
-function tableHtml(rows, selfId) {
-  var grid = rows.map(tableCells), head = false;
+function tableHtml(rows, selfId, env, idx) {
   // La rangée « --- » sous les titres ne compte pas : les titres sont la rangée 1.
-  if (grid.length > 1 && grid[1].every(function (c) { return /^:?-{2,}:?$/.test(c); })) { head = true; grid.splice(1, 1); }
-  var calc = tableEval(grid, head);
+  var tp = tableParse(rows), grid = tp.grid, head = tp.head;
+  var calc = tableEval(grid, head, env, idx);
   var body = '', thead = '';
   grid.forEach(function (cells, r) {
     var tag = head && r === 0 ? 'th' : 'td';

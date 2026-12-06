@@ -126,11 +126,14 @@ function wMd(root) {
 function wRaw(td) { return (td.dataset.f || wInlineMd(td)).replace(/\s*\n\s*/g, ' ').trim(); }
 // Recalcule les cellules « =… » (sauf celle qu'on est en train de modifier).
 function wCalc(root) {
-  root.querySelectorAll('table').forEach(function (tb) {
+  var info = Array.prototype.map.call(root.querySelectorAll('table'), function (tb) {
     var rows = Array.prototype.slice.call(tb.rows);
-    var head = rows.length && rows[0].cells.length && rows[0].cells[0].tagName === 'TH';
-    var grid = rows.map(function (r) { return Array.prototype.slice.call(r.cells).map(wRaw); });
-    var calc = tableEval(grid, head);
+    var head = !!(rows.length && rows[0].cells.length && rows[0].cells[0].tagName === 'TH');
+    return { rows: rows, head: head, grid: rows.map(function (r) { return Array.prototype.slice.call(r.cells).map(wRaw); }) };
+  });
+  var env = tableEnv(info);
+  info.forEach(function (it, ti) {
+    var rows = it.rows, grid = it.grid, calc = tableEval(grid, it.head, env, ti);
     rows.forEach(function (r, ri) {
       Array.prototype.forEach.call(r.cells, function (td, ci) {
         var active = document.activeElement === td || td.contains(document.getSelection().anchorNode);

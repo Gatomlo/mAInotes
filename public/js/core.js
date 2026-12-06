@@ -1,4 +1,4 @@
-var APP_BUILD = 60; // à garder égal à la version de public/sw.js (mainotes-v59) à chaque publication
+var APP_BUILD = 61; // à garder égal à la version de public/sw.js (mainotes-v59) à chaque publication
 /* mAInotes – noyau : accès à l'API, état, synchronisation, file d'envoi hors connexion.
    Tous les chemins sont relatifs : l'app fonctionne à la racine comme sous /mainotes/. */
 'use strict';
@@ -163,7 +163,9 @@ function tableCells(line) {
 }
 function tableNum(txt) {
   // La mise en forme (gras, italique, barré, code) et les caractères invisibles ne comptent pas : « **4** » vaut 4.
-  var t = String(txt || '').replace(/[\u200b\u2060\ufeff]/g, '').replace(/\*\*|~~|`|\*/g, '').replace(/[\s\u00a0€$£]/g, '').replace(',', '.');
+  var t = String(txt || '').replace(/[\u200b\u2060\ufeff]/g, '').replace(/\*\*|~~|`|\*/g, '').replace(/[€$£]|CHF/gi, ' ');
+  t = t.trim().replace(/(\d)\s*%$/, '$1').replace(/(\d)\s+(?!janv|févr|mars|avr|mai|juin|juil|août|sept|oct|nov|déc)[A-Za-zµ°²³\/]{1,6}\.?$/i, '$1');
+  t = t.replace(/[\s\u00a0]/g, '').replace(',', '.');
   return /^[-+]?\d+(\.\d+)?$/.test(t) ? parseFloat(t) : null;
 }
 function tableColName(i) { return String.fromCharCode(65 + i); }

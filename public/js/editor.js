@@ -259,13 +259,35 @@ var wTable = {
     last.parentNode.appendChild(nr);
     return nr.cells[nr.cells.length - 1];
   },
-  // Met ou retire le « € » sur les nombres de la colonne.
-  euro: function (c) {
+  // Met la colonne au format choisi (nombre, %, devise, unité, date) ; la valeur reste lisible par les calculs.
+  format: function (c, kind) {
     var t = c.closest('table'), i = c.cellIndex, rows = Array.prototype.slice.call(t.rows);
     var head = rows.length && rows[0].cells[0] && rows[0].cells[0].tagName === 'TH';
-    var cells = rows.slice(head ? 1 : 0).map(function (r) { return r.cells[i]; }).filter(function (x) { return x && wRaw(x).charAt(0) !== '=' && tableNum(wRaw(x)) !== null; });
-    var on = cells.length && cells.every(function (x) { return /€/.test(x.textContent); });
-    cells.forEach(function (x) { var v = x.textContent.replace(/\s*€/g, '').trim(); x.textContent = on ? v : v + ' €'; });
+    var unit = '';
+    if (kind === 'unit') { unit = (window.prompt('Unité à afficher après les nombres (ex. kg, km, h)', '') || '').trim(); if (!unit) return c; }
+    var cells = rows.slice(head ? 1 : 0).map(function (r) { return r.cells[i]; }).filter(function (x) { return x && wRaw(x).charAt(0) !== '='; });
+    cells.forEach(function (x) {
+      var raw = x.textContent.trim();
+      if (!raw) return;
+      if (kind === 'date') {
+        var m = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/.exec(raw), iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw), d, mo, y;
+        if (iso) { y = iso[1]; mo = iso[2]; d = iso[3]; } else if (m) { d = m[1]; mo = m[2]; y = m[3].length === 2 ? '20' + m[3] : m[3]; } else return;
+        x.textContent = ('0' + d).slice(-2) + '/' + ('0' + mo).slice(-2) + '/' + y;
+        return;
+      }
+      var v = tableNum(raw);
+      if (v === null) return;
+      var txt = String(v).replace('.', ',');
+      var dec = { n0: 0, n1: 1, n2: 2 }[kind];
+      if (dec !== undefined) txt = v.toFixed(dec).replace('.', ',');
+      else if (kind === 'eur') txt = v.toFixed(2).replace('.', ',') + ' €';
+      else if (kind === 'usd') txt = v.toFixed(2).replace('.', ',') + ' $';
+      else if (kind === 'gbp') txt = v.toFixed(2).replace('.', ',') + ' £';
+      else if (kind === 'chf') txt = v.toFixed(2).replace('.', ',') + ' CHF';
+      else if (kind === 'pct') txt += ' %';
+      else if (kind === 'unit') txt += ' ' + unit;
+      x.textContent = txt;
+    });
     return c;
   },
   delCol: function (c) {
@@ -327,7 +349,7 @@ function wInit(target) {
   bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Tableau');
   var wb = function (a, ico, label, title) { return '<button type="button" data-a="' + a + '" data-target="' + target + '" aria-label="' + (title || label) + '" title="' + (title || label) + '"><span class="bi">' + ico + '</span><span class="bt">' + label + '</span></button>'; };
   bar.innerHTML = '<div class="bgrp">' + wb('wt-row', '＋', 'Ligne', 'Ajouter une ligne') + wb('wt-col', '＋', 'Colonne', 'Ajouter une colonne') + wb('wt-delrow', '－', 'Ligne', 'Supprimer la ligne') + wb('wt-delcol', '－', 'Colonne', 'Supprimer la colonne') + '</div>' +
-    '<div class="bgrp">' + wb('wt-calc', 'ƒ', 'Calcul', 'Écrire un calcul dans la cellule') + wb('wt-sort', '↕', 'Trier', 'Trier selon cette colonne') + wb('wt-total', 'Σ', 'Total', 'Ajouter une ligne de total') + wb('wt-euro', '€', 'Euro', 'Mettre ou retirer le € sur la colonne') + '</div>' +
+    '<div class="bgrp">' + wb('wt-calc', 'ƒ', 'Calcul', 'Écrire un calcul dans la cellule') + wb('wt-sort', '↕', 'Trier', 'Trier selon cette colonne') + wb('wt-total', 'Σ', 'Total', 'Ajouter une ligne de total') + '<select class="wtfmt" data-target="' + target + '" aria-label="Format de la colonne" title="Format des valeurs de la colonne"><option value="">Format…</option><option value="none">Brut (sans format)</option><option value="n0">Nombre 0 décimale</option><option value="n1">Nombre 1 décimale</option><option value="n2">Nombre 2 décimales</option><option value="pct">Pourcentage %</option><option value="eur">Euro €</option><option value="usd">Dollar $</option><option value="gbp">Livre £</option><option value="chf">Franc suisse CHF</option><option value="unit">Unité (kg, km…)</option><option value="date">Date jj/mm/aaaa</option></select>' + '</div>' +
     '<div class="bgrp danger">' + wb('wt-del', '🗑', 'Supprimer', 'Supprimer le tableau') + '</div>' +
     '<span class="wthint" hidden>Cliquez sur les cellules à utiliser (ou glissez pour une plage), tapez + − * / entre elles, puis quittez la cellule.</span>';
   ta.style.display = 'none';

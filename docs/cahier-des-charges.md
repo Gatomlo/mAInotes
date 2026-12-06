@@ -616,3 +616,5 @@ Tous ces automatismes sont demandés dans l'appel de classement existant : aucun
 | F129 | **Ce qui n'existe pas** : détecter le mode voiture ou le Bluetooth depuis la page web (impossible) ; la routine du téléphone (Samsung Routines, Tasker, MacroDroid) fait le déclenchement. | — | — |
 
 **F147 — Tâches dans le texte.** Le bouton ☑ de la barre de mise en page insère une tâche là où se trouve le curseur (ligne `{{tâche:ID}}` dans la note, données dans `todos`). Dans l'éditeur, une tâche est un bloc modifiable : case à cocher, texte, flèches ↑/↓ (ou Alt+↑/↓) pour la déplacer, Entrée pour enchaîner, Retour arrière sur une tâche vide pour la supprimer. Supprimer le bloc supprime la tâche. La date, l'heure et l'assignation restent gérées dans la section « Tâches » pour les tâches hors texte.
+
+**F148 — Formats de colonne et fiche pleine largeur.** Un menu « Format… » dans la barre du tableau met la colonne en nombre (0 à 2 décimales), pourcentage, devise (€, $, £, CHF), unité libre (kg, km…) ou date jj/mm/aaaa ; les calculs lisent toujours la valeur. Sur ordinateur, la fiche de note occupe toute la largeur de la fenêtre.

@@ -437,7 +437,6 @@ ACTIONS['wt-task-down'] = function (el) { wTaskMove(el.closest('.wtask'), 1); };
 ACTIONS['wt-calc'] = function (el) { wTableDo(el, function (c) { if (c.tagName === 'TD' && c.textContent.charAt(0) !== '=') c.textContent = '=' + c.textContent.replace(/^\s+$/, ''); return c; }); };
 ACTIONS['wt-sort'] = function (el) { wTableDo(el, function (c) { return wTable.sort(c); }); };
 ACTIONS['wt-total'] = function (el) { wTableDo(el, function (c) { return wTable.total(c); }); };
-ACTIONS['wt-euro'] = function (el) { wTableDo(el, function (c) { return wTable.euro(c); }); };
 ACTIONS['wt-del'] = function (el) { wTableDo(el, function (c) { c.closest('table').remove(); return null; }); };
 
 
@@ -693,6 +692,7 @@ document.addEventListener('keydown', function (e) {
 });
 document.addEventListener('change', function (e) {
   var t = e.target;
+  if (t.classList && t.classList.contains('wtfmt')) { var k = t.value; t.value = ''; if (k) wTableDo(t, function (c) { return wTable.format(c, k); }); return; }
   if (t.classList && t.classList.contains('tdue-in')) { todoCall(t.dataset.id, 'PATCH', '/' + t.dataset.tid, { due: t.value || null }); }
   if (t.classList && t.classList.contains('ttime-in')) { todoCall(t.dataset.id, 'PATCH', '/' + t.dataset.tid, { time: t.value || null }); }
   if (t.classList && t.classList.contains('tassign')) { todoCall(t.dataset.id, 'PATCH', '/' + t.dataset.tid, { assignee: t.value || null }); }

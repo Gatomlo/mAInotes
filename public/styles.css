@@ -816,8 +816,9 @@ body.carmode .sfoot .btn{height:64px!important;min-height:64px!important;font-si
 .wfm-h{padding:6px 10px 2px;font-size:11.5px;color:var(--muted);border-top:1px solid var(--line);margin-top:4px}
 
 /* ---------- Fiche de note : une seule page, plus légère (lecture et modification) ---------- */
-.sheet.note{padding:0 0 calc(20px + var(--safe-b,0px));gap:16px;max-width:760px;border-radius:18px}
+.sheet.note{padding:0 0 calc(20px + var(--safe-b,0px));gap:16px;max-width:none;border-radius:18px}
 .sheet.note>*:not(.nbar):not(.grab):not(.nfoot){margin-inline:clamp(20px,5vw,52px)}
+@media (min-width:760px){.overlay:has(.sheet.note){padding:12px}.sheet.note{max-height:100%;height:100%}.sheet.note>*:not(.nbar):not(.grab):not(.nfoot){margin-inline:clamp(28px,6vw,120px)}}
 .sheet.note>.grab{display:none}
 .nbar{display:flex;align-items:center;gap:4px;padding:8px 12px 8px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:6;background:var(--surface)}
 .ncrumb{flex:1;min-width:0;display:flex;align-items:center;gap:7px;font-size:13px;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -938,3 +939,5 @@ body.carmode .sfoot .btn{height:64px!important;min-height:64px!important;font-si
 .wtmv button{width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:15px}
 .wtmv button:hover{background:var(--surface)}
 @media (hover:none){.wtmv{opacity:1}}
+.wtbar .wtfmt{height:34px;border:0;border-radius:8px;background:transparent;color:var(--chip-ink);font:inherit;font-size:13px;font-weight:600;padding:0 6px;max-width:130px}
+.wtbar .wtfmt:hover{background:var(--chip)}

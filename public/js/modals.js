@@ -576,7 +576,8 @@ function blocksBar(target) {
   var inl = INLINES.map(function (b) { return btn(b[0], b[1], b[2], b[3], 'fmt'); }).join('');
   var blk = BLOCKS.map(function (b) { return btn(b[0], b[2], b[3]); }).join('');
   var rest = btn('table', 'Tableau', '▦', '', 'table-ins') + (tasksOn() ? btn('task', 'Tâche', '☑', '', 'task-ins') : '') + (linksOn() ? btn('mention', 'Lier une note', '@', '', 'mention-open') : '') + '';
-  return '<div class="btools" role="toolbar" aria-label="Mise en forme" data-target="' + target + '"><div class="bgrp">' + inl + '</div><div class="bgrp">' + blk + '</div><div class="bgrp">' + rest + '</div></div>';
+  var undo = btn('undo', 'Annuler', '↶', 'Ctrl+Z', 'undo');
+  return '<div class="btools" role="toolbar" aria-label="Mise en forme" data-target="' + target + '"><div class="bgrp">' + undo + '</div><div class="bgrp">' + inl + '</div><div class="bgrp">' + blk + '</div><div class="bgrp">' + rest + '</div></div>';
 }
 function previewOn() { try { var v = localStorage.getItem('mainotes-preview'); return v === null ? window.matchMedia('(min-width:760px)').matches : v === '1'; } catch (e) { return false; } }
 function previewHtml(text, selfId) { var r = richText(text, selfId); return r !== null ? r : '<p>' + mentionify(linkify(text), selfId) + '</p>'; }

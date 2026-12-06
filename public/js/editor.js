@@ -268,6 +268,12 @@ var wActs = {
     }
     wAfter(tg);
   },
+  undo: function (el, tg) {
+    var root = wOf(tg);
+    root.focus();
+    document.execCommand('undo');
+    wAfter(tg);
+  },
   fmt: function (el, tg) {
     var root = wOf(tg), k = el.dataset.id;
     root.focus();

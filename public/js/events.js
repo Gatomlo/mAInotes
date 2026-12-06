@@ -342,10 +342,18 @@ var ACTIONS = {
   },
   'sess-del': function (el) { api('DELETE', 'account/sessions/' + el.dataset.id).then(renderAccount, fail); },
   'sess-others': function () { api('POST', 'account/sessions/revoke-others', {}).then(function () { toast('Autres appareils déconnectés'); renderAccount(); }, fail); },
-  'sw-local': function (el) { el.setAttribute('aria-checked', String(el.getAttribute('aria-checked') !== 'true')); }
+  'sw-local': function (el) { el.setAttribute('aria-checked', String(el.getAttribute('aria-checked') !== 'true')); },
+  // Annuler la dernière mise en forme ou saisie (champ texte simple si l'éditeur visuel est absent).
+  undo: function (el) {
+    var ta = $('#' + el.dataset.target);
+    if (!ta) return;
+    ta.focus();
+    document.execCommand('undo');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  }
 };
 // Éditeur « tel qu'on le voit » : si la page éditable existe, les boutons agissent dessus (voir editor.js).
-['blk', 'fmt', 'table-ins', 'mention-ins'].forEach(function (k) {
+['blk', 'fmt', 'undo', 'table-ins', 'mention-ins'].forEach(function (k) {
   var orig = ACTIONS[k];
   ACTIONS[k] = function (el) {
     var tg = k === 'mention-ins' ? ($('#mbox') && $('#mbox').dataset.target) : el.dataset.target;

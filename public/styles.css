@@ -868,7 +868,7 @@ body.carmode .sfoot .btn{height:64px!important;min-height:64px!important;font-si
   /* Barre de mise en forme épinglée en bas de l'écran (au-dessus du clavier), comme sur la maquette. */
   .sheet.note .nedwrap{display:contents}
   .sheet.note .nedwrap>*:not(.btools){margin-inline:clamp(20px,5vw,52px)}
-  .sheet.note .nedwrap>.btools{order:100;position:sticky;top:auto;bottom:0;margin:0;padding:6px 10px calc(6px + var(--safe-b,0px));background:var(--bg);border:0;border-top:1px solid var(--line-strong);flex-wrap:nowrap;overflow-x:auto}
+  .sheet.note .nedwrap>.btools{position:sticky;top:57px;bottom:auto;z-index:4;margin:0 0 8px;padding:6px 10px;background:var(--surface);border:0;border-block:1px solid var(--line-strong);flex-wrap:nowrap;overflow-x:auto}
   .sheet.note .nedwrap>.btools button{height:44px;min-width:44px}
 }
 

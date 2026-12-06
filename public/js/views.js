@@ -101,17 +101,17 @@ function card(n, q) {
 
 // Miniature d'une note qui contient un tableau : le texte autour (court) puis le tableau lui-même, calculs faits.
 function cardTable(content, id) {
-  var lines = String(content).split('\n'), rows = [], rest = [];
+  var lines = String(content).split('\n'), tables = [], rest = [];
   for (var i = 0; i < lines.length; i++) {
     if (TABLE_ROW.test(lines[i])) {
       var blk = [];
       while (i < lines.length && TABLE_ROW.test(lines[i])) blk.push(lines[i++]);
       i--;
-      if (!rows.length) rows = blk; else rest.push(plainText(blk.join('\n')));
+      if (tables.length < 3) tables.push(blk); else rest.push(plainText(blk.join('\n')));
     } else rest.push(lines[i]);
   }
-  if (!rows.length) return null;
-  return { rest: rest.join('\n').trim(), html: '<div class="ctable">' + tableHtml(rows, id) + '</div>' };
+  if (!tables.length) return null;
+  return { rest: rest.join('\n').trim(), html: tables.map(function (rows) { return '<div class="ctable">' + tableHtml(rows, id) + '</div>'; }).join('') };
 }
 
 function outboxCard(item) {

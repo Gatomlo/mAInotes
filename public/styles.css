@@ -805,7 +805,7 @@ body.carmode .sfoot .btn{height:64px!important;min-height:64px!important;font-si
 /* Tableau dans la miniature d'une note */
 .card .exc2{-webkit-line-clamp:2}
 .ctable{margin-top:6px}
-.ctable .rtable-w{max-height:150px;overflow:hidden;margin:0;-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
+.ctable .rtable-w{max-height:120px;overflow:hidden;margin:0;-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
 .ctable .rtable{font-size:12.5px}
 .ctable .rtable th,.ctable .rtable td{padding:5px 9px}
 .ctable .mention{pointer-events:none}

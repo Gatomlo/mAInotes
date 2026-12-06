@@ -103,6 +103,7 @@ function card(n, q) {
 function cardTable(content, id) {
   var lines = String(content).split('\n'), tables = [], rest = [], env = tableEnv(tableScan(content)), seen = 0;
   for (var i = 0; i < lines.length; i++) {
+    if (TABLE_NAME.test(lines[i]) && TABLE_ROW.test(lines[i + 1] || '')) continue;
     if (TABLE_ROW.test(lines[i])) {
       var blk = [];
       while (i < lines.length && TABLE_ROW.test(lines[i])) blk.push(lines[i++]);

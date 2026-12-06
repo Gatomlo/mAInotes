@@ -21,24 +21,25 @@ function wCellHtml(tag, raw) {
   var f = raw.charAt(0) === '=';
   return '<' + tag + (f ? ' data-f="' + esc(raw) + '"' : '') + '>' + (f ? '' : wInline(raw)) + '</' + tag + '>';
 }
-function wTableHtml(rows) {
+function wTableHtml(rows, name) {
   var grid = rows.map(tableCells), head = false;
   if (grid.length > 1 && grid[1].every(function (c) { return /^:?-{2,}:?$/.test(c); })) { head = true; grid.splice(1, 1); }
-  return '<table class="wtable">' + grid.map(function (cells, r) {
+  return '<table class="wtable"><caption>' + esc(name || '') + '</caption>' + grid.map(function (cells, r) {
     return '<tr>' + cells.map(function (c) { return wCellHtml(head && r === 0 ? 'th' : 'td', c); }).join('') + '</tr>';
   }).join('') + '</table>';
 }
 function mdToEditHtml(text) {
-  var lines = String(text || '').split('\n'), out = '', list = '';
+  var lines = String(text || '').split('\n'), out = '', list = '', tname = '';
   var closeList = function () { if (list) { out += '</' + list + '>'; list = ''; } };
   var openList = function (k) { if (list !== k) { closeList(); out += '<' + k + '>'; list = k; } };
   for (var i = 0; i < lines.length; i++) {
     var line = lines[i], m;
+    if (TABLE_NAME.test(line) && TABLE_ROW.test(lines[i + 1] || '')) { tname = TABLE_NAME.exec(line)[1].trim(); continue; }
     if (TABLE_ROW.test(line)) {
       var rows = [];
       while (i < lines.length && TABLE_ROW.test(lines[i])) rows.push(lines[i++]);
       i--;
-      closeList(); out += wTableHtml(rows);
+      closeList(); out += wTableHtml(rows, tname); tname = '';
     } else if ((m = /^(#{1,3}) (.*)$/.exec(line))) { closeList(); out += '<h' + m[1].length + '>' + wInline(m[2]) + '</h' + m[1].length + '>'; }
     else if ((m = /^[-*] (.*)$/.exec(line))) { openList('ul'); out += '<li>' + wInline(m[1]) + '</li>'; }
     else if ((m = /^\d+\. (.*)$/.exec(line))) { openList('ol'); out += '<li>' + wInline(m[1]) + '</li>'; }
@@ -76,6 +77,7 @@ function wInlineMd(node) {
   });
   return s;
 }
+function wTableName(tb) { var c = tb.caption; return c ? c.textContent.replace(/[\s\u200b]+/g, ' ').trim() : ''; }
 function wCellMd(td) { return (td.dataset.f || wInlineMd(td)).replace(/\s*\n\s*/g, ' ').replace(/\|/g, '∣').trim(); }
 function wBlockMd(node, lines) {
   if (node.nodeType === 3) { var t = node.nodeValue.replace(/ /g, ' '); if (t.trim()) lines.push(t.trim()); return; }
@@ -98,6 +100,8 @@ function wBlockMd(node, lines) {
   }
   if (tag === 'TABLE') {
     var rows = Array.prototype.slice.call(node.rows), head = rows.length && rows[0].cells.length && rows[0].cells[0].tagName === 'TH';
+    var nm = wTableName(node);
+    if (nm) lines.push('▦ ' + nm);
     rows.forEach(function (r, i) {
       var cells = Array.prototype.slice.call(r.cells).map(wCellMd);
       lines.push('| ' + cells.join(' | ') + ' |');
@@ -129,10 +133,12 @@ function wCalc(root) {
   var info = Array.prototype.map.call(root.querySelectorAll('table'), function (tb) {
     var rows = Array.prototype.slice.call(tb.rows);
     var head = !!(rows.length && rows[0].cells.length && rows[0].cells[0].tagName === 'TH');
-    return { rows: rows, head: head, grid: rows.map(function (r) { return Array.prototype.slice.call(r.cells).map(wRaw); }) };
+    return { rows: rows, head: head, name: wTableName(tb), grid: rows.map(function (r) { return Array.prototype.slice.call(r.cells).map(wRaw); }) };
   });
   var env = tableEnv(info);
   info.forEach(function (it, ti) {
+    var cap = root.querySelectorAll('table')[ti].caption;
+    if (cap && !it.name && cap.firstChild && document.activeElement !== cap) cap.innerHTML = '';
     var rows = it.rows, grid = it.grid, calc = tableEval(grid, it.head, env, ti);
     rows.forEach(function (r, ri) {
       Array.prototype.forEach.call(r.cells, function (td, ci) {
@@ -472,6 +478,8 @@ document.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); wfPick(wfI); return; }
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); wfHide(); return; }
   }
+  var capEl = e.target.closest && e.target.closest('caption');
+  if (capEl && e.key === 'Enter') { e.preventDefault(); var fc = capEl.parentNode.querySelector('td,th'); if (fc) { wPlace(fc); wAfter(tg); } return; }
   var cell = wCell(root);
   if (cell && e.key === 'Tab') {
     e.preventDefault();

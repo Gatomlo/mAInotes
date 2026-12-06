@@ -286,7 +286,7 @@ function wInit(target) {
   var bar = document.createElement('div');
   bar.className = 'wtbar'; bar.id = 'wtb-' + target; bar.hidden = true;
   bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Tableau');
-  bar.innerHTML = [['wt-row', '+ Ligne'], ['wt-col', '+ Colonne'], ['wt-delrow', '− Ligne'], ['wt-delcol', '− Colonne'], ['wt-sort', '↕ Trier'], ['wt-total', '+ Total'], ['wt-euro', '€'], ['wt-del', 'Supprimer le tableau']].map(function (b) { return '<button type="button" data-a="' + b[0] + '" data-target="' + target + '">' + b[1] + '</button>'; }).join('');
+  bar.innerHTML = [['wt-row', '+ Ligne'], ['wt-col', '+ Colonne'], ['wt-delrow', '− Ligne'], ['wt-delcol', '− Colonne'], ['wt-calc', 'ƒ Calcul'], ['wt-sort', '↕ Trier'], ['wt-total', '+ Total'], ['wt-euro', '€'], ['wt-del', 'Supprimer le tableau']].map(function (b) { return '<button type="button" data-a="' + b[0] + '" data-target="' + target + '">' + b[1] + '</button>'; })+ '<span class="wthint" hidden>Cliquez sur les cellules à utiliser (ou glissez pour une plage), tapez + − * / entre elles, puis quittez la cellule.</span>';
   ta.style.display = 'none';
   ta.parentNode.insertBefore(bar, ta);
   ta.parentNode.insertBefore(d, ta);
@@ -385,7 +385,10 @@ function wAfter(tg) { var root = wOf(tg); if (!root) return; wEnds(root); wCalc(
 function wUi(root) {
   var bar = $('#wtb-' + root.dataset.target);
   if (!bar) return;
-  bar.hidden = !wCell(root);
+  var wc = wCell(root);
+  bar.hidden = !wc;
+  var hint = bar.querySelector('.wthint');
+  if (hint) hint.hidden = !(wc && wc.tagName === 'TD' && wc.textContent.charAt(0) === '=');
   root.classList.toggle('wf-on', !!wFormulaCell(root));
   // La barre du tableau se colle juste sous la barre de mise en forme quand on défile.
   var bt = bar.previousElementSibling;

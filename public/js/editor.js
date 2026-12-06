@@ -185,6 +185,51 @@ var wTable = {
     tr.remove();
     return next.cells[Math.min(i, next.cells.length - 1)];
   },
+  // Trie les rangées de données selon la colonne de la cellule (nombres ou texte) ; un second appel inverse l'ordre.
+  // Les rangées de calcul (« Total ») restent en bas.
+  sort: function (c) {
+    var t = c.closest('table'), i = c.cellIndex, rows = Array.prototype.slice.call(t.rows);
+    var head = rows.length && rows[0].cells[0] && rows[0].cells[0].tagName === 'TH';
+    var body = rows.slice(head ? 1 : 0), parent = body.length ? body[0].parentNode : null;
+    var isCalc = function (r) { return Array.prototype.some.call(r.cells, function (x) { return wRaw(x).charAt(0) === '='; }); };
+    var data = body.filter(function (r) { return !isCalc(r); }), calc = body.filter(isCalc);
+    var desc = t.dataset.sort === i + ':asc';
+    var key = function (r) { var x = r.cells[i] ? wRaw(r.cells[i]) : ''; var n = tableNum(x); return n !== null ? n : x.toLowerCase(); };
+    data.sort(function (a, b) {
+      var x = key(a), y = key(b), r = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'fr', { numeric: true });
+      return desc ? -r : r;
+    });
+    t.dataset.sort = i + ':' + (desc ? 'desc' : 'asc');
+    if (parent) data.concat(calc).forEach(function (r) { parent.appendChild(r); });
+    return c;
+  },
+  // Ajoute (ou retrouve) une rangée « Total » : une somme sous chaque colonne de nombres.
+  total: function (c) {
+    var t = c.closest('table'), rows = Array.prototype.slice.call(t.rows);
+    var head = rows.length && rows[0].cells[0] && rows[0].cells[0].tagName === 'TH';
+    var data = rows.slice(head ? 1 : 0).filter(function (r) { return !Array.prototype.some.call(r.cells, function (x) { return wRaw(x).charAt(0) === '='; }); });
+    var ex = rows.filter(function (r) { return /^total$/i.test(wRaw(r.cells[0])); })[0];
+    if (ex) return ex.cells[ex.cells.length - 1];
+    var last = rows[rows.length - 1], nr = document.createElement('tr');
+    Array.prototype.forEach.call(last.cells, function (x, j) {
+      var nums = data.filter(function (r) { return r.cells[j] && tableNum(wRaw(r.cells[j])) !== null; }).length;
+      var td = wNewCell('td');
+      if (j === 0 && !(data.length && nums * 2 >= data.length)) td.innerHTML = '<strong>Total</strong>';
+      else if (nums && nums * 2 >= data.length) { td.dataset.f = '=somme(' + tableColName(j) + ')'; td.textContent = td.dataset.f; }
+      nr.appendChild(td);
+    });
+    last.parentNode.appendChild(nr);
+    return nr.cells[nr.cells.length - 1];
+  },
+  // Met ou retire le « € » sur les nombres de la colonne.
+  euro: function (c) {
+    var t = c.closest('table'), i = c.cellIndex, rows = Array.prototype.slice.call(t.rows);
+    var head = rows.length && rows[0].cells[0] && rows[0].cells[0].tagName === 'TH';
+    var cells = rows.slice(head ? 1 : 0).map(function (r) { return r.cells[i]; }).filter(function (x) { return x && wRaw(x).charAt(0) !== '=' && tableNum(wRaw(x)) !== null; });
+    var on = cells.length && cells.every(function (x) { return /€/.test(x.textContent); });
+    cells.forEach(function (x) { var v = x.textContent.replace(/\s*€/g, '').trim(); x.textContent = on ? v : v + ' €'; });
+    return c;
+  },
   delCol: function (c) {
     var t = c.closest('table'), i = c.cellIndex;
     if (t.rows[0].cells.length <= 1) { t.remove(); return null; }
@@ -241,7 +286,7 @@ function wInit(target) {
   var bar = document.createElement('div');
   bar.className = 'wtbar'; bar.id = 'wtb-' + target; bar.hidden = true;
   bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Tableau');
-  bar.innerHTML = [['wt-row', '+ Ligne'], ['wt-col', '+ Colonne'], ['wt-delrow', '− Ligne'], ['wt-delcol', '− Colonne'], ['wt-del', 'Supprimer le tableau']].map(function (b) { return '<button type="button" data-a="' + b[0] + '" data-target="' + target + '">' + b[1] + '</button>'; }).join('');
+  bar.innerHTML = [['wt-row', '+ Ligne'], ['wt-col', '+ Colonne'], ['wt-delrow', '− Ligne'], ['wt-delcol', '− Colonne'], ['wt-sort', '↕ Trier'], ['wt-total', '+ Total'], ['wt-euro', '€'], ['wt-del', 'Supprimer le tableau']].map(function (b) { return '<button type="button" data-a="' + b[0] + '" data-target="' + target + '">' + b[1] + '</button>'; }).join('');
   ta.style.display = 'none';
   ta.parentNode.insertBefore(bar, ta);
   ta.parentNode.insertBefore(d, ta);
@@ -566,7 +611,13 @@ document.addEventListener('paste', function (e) {
   e.preventDefault();
   var t = (e.clipboardData || window.clipboardData).getData('text/plain').replace(/\r\n?/g, '\n');
   if (!t) return;
-  if (t.indexOf('\n') > -1) document.execCommand('insertHTML', false, mdToEditHtml(t.replace(/\n+$/, '')));
+  // Cellules copiées depuis Excel, Sheets ou LibreOffice (séparées par des tabulations) : un vrai tableau.
+  var tsv = t.replace(/\n+$/, '').split('\n');
+  if (!wCell(root) && t.indexOf('\t') > -1 && tsv.every(function (l) { return l.indexOf('\t') > -1; })) {
+    var md = tsv.map(function (l) { return '| ' + l.split('\t').map(function (x) { return x.replace(/\|/g, '∣').replace(/^"|"$/g, '').trim(); }).join(' | ') + ' |'; });
+    md.splice(1, 0, '|' + tsv[0].split('\t').map(function () { return ' --- |'; }).join(''));
+    document.execCommand('insertHTML', false, mdToEditHtml(md.join('\n')));
+  } else if (t.indexOf('\n') > -1) document.execCommand('insertHTML', false, mdToEditHtml(t.replace(/\n+$/, '')));
   else document.execCommand('insertText', false, t);
   wAfter(root.dataset.target);
 });

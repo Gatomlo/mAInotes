@@ -85,3 +85,20 @@ test('rappels à l\'heure : une fois, délai avant, heure d\'été, hors résum�
   assert.strictEqual(await push.runReminders(at('14:00')), 1, 'délai 0 : à l\'heure');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('note partagée modifiée : l\'autre personne est prévenue, une fois par 10 minutes', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mainotes-push2-'));
+  const store = new Store(dir);
+  const sent = [];
+  const push = createPush(store, { sender: async (sub, payload) => { sent.push(JSON.parse(payload)); } });
+  store.db.users.push({ id: 'a', name: 'Alice', login: 'a', role: 'admin', password: 'x', createdAt: 1 }, { id: 'b', name: 'Bob', login: 'b', role: 'user', password: 'x', createdAt: 1 });
+  const n = { id: 'n1', ownerId: 'a', shares: [{ userId: 'b', role: 'edit' }], type: 'text', title: 'Courses', todos: [], tagIds: [], media: [], notebookId: null };
+  store.db.notes.push(n);
+  assert.ok(push.subscribe(store.db.users[1], { endpoint: 'https://push.example/b', keys: { p256dh: 'k', auth: 'a' } }, 'x'));
+  assert.strictEqual(await push.notifyChange(n, 'a', 1000000), 1);
+  assert.match(sent[0].title, /Alice/);
+  assert.strictEqual(await push.notifyChange(n, 'a', 1000000 + 60000), 0, 'pas deux fois en 10 minutes');
+  assert.strictEqual(await push.notifyChange(n, 'a', 1000000 + 11 * 60000), 1);
+  assert.strictEqual(await push.notifyChange(n, 'b', 1000000 + 30 * 60000), 0, 'Alice n\'a pas d\'appareil abonné');
+  fs.rmSync(dir, { recursive: true, force: true });
+});

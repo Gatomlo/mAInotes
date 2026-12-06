@@ -531,6 +531,7 @@ function sendItem(item) {
     });
 }
 
+function isPinned(n) { return !!(S.user && n.pins && n.pins.indexOf(S.user.id) > -1); }
 function upsertNote(n) {
   if (!n) return;
   var i = S.notes.findIndex(function (x) { return x.id === n.id; });

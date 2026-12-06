@@ -473,6 +473,8 @@ function noteBar(n, x) {
 function noteMenu(n, x) {
   var h = '';
   var it = function (a, ico, label, id, cls) { return '<button type="button" role="menuitem" data-a="' + a + '" data-id="' + (id === undefined ? n.id : id) + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + I(ico, 18) + label + '</button>'; };
+  if (!n.trashedAt) h += it('npin', IC.bookmark, isPinned(n) ? 'Désépingler' : 'Épingler en haut', isPinned(n) ? '' : '1');
+  if (!n.trashedAt && canEdit(n) && n.type !== 'synthesis') h += it('nver', IC.text, 'Historique des versions');
   if (n.trashedAt) {
     if (roleOf(n) === 'owner' || canEdit(n)) h += it('purge', TRASH, 'Supprimer définitivement', n.id, 'danger');
   } else if (canEdit(n)) {

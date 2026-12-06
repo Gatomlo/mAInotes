@@ -62,7 +62,7 @@ function matchLabel(n, q) {
   return w.length ? '<div class="match">' + I(IC.search, 13) + 'Trouvé dans ' + w.join(' et ') + '</div>' : '';
 }
 function headLine(n) {
-  return '<div class="head"><span>' + I(IC[n.type] || IC.text) + '<span class="hl">' + TYPE_LABEL[n.type] + (n.type === 'voice' ? ' · ' : '') + '</span>' + (n.type === 'voice' ? fmtDur(n.dur) : '') + '</span><span>' + fmtDate(n.createdAt) + '</span></div>';
+  return '<div class="head"><span>' + (isPinned(n) ? '<span class="pinmk" title="Épinglée">' + I(IC.bookmark, 14) + '</span>' : '') + I(IC[n.type] || IC.text) + '<span class="hl">' + TYPE_LABEL[n.type] + (n.type === 'voice' ? ' · ' : '') + '</span>' + (n.type === 'voice' ? fmtDur(n.dur) : '') + '</span><span>' + fmtDate(n.createdAt) + '</span></div>';
 }
 function thumbHtml(n) {
   if (n.type !== 'image' || !n.media.length) return '';
@@ -158,7 +158,7 @@ function filtered(f) {
       if (!nq.split(/\s+/).every(function (w) { return hay.indexOf(w) > -1; })) return false;
     }
     return true;
-  }).sort(function (a, b) { return b.createdAt - a.createdAt; });
+  }).sort(function (a, b) { return (isPinned(b) ? 1 : 0) - (isPinned(a) ? 1 : 0) || b.createdAt - a.createdAt; });
 }
 function filterCount() { return (F.cat ? 1 : 0) + F.tags.length + (F.read ? 1 : 0) + (dateRange() ? 1 : 0); }
 var READ_LABEL = { todo: 'À lire', done: 'Lues' };

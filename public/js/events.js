@@ -424,6 +424,9 @@ ACTIONS['wt-row'] = function (el) { wTableDo(el, function (c) { return wTable.ro
 ACTIONS['wt-col'] = function (el) { wTableDo(el, function (c) { return wTable.col(c); }); };
 ACTIONS['wt-delrow'] = function (el) { wTableDo(el, function (c) { return wTable.delRow(c); }); };
 ACTIONS['wt-delcol'] = function (el) { wTableDo(el, function (c) { return wTable.delCol(c); }); };
+ACTIONS['wt-sort'] = function (el) { wTableDo(el, function (c) { return wTable.sort(c); }); };
+ACTIONS['wt-total'] = function (el) { wTableDo(el, function (c) { return wTable.total(c); }); };
+ACTIONS['wt-euro'] = function (el) { wTableDo(el, function (c) { return wTable.euro(c); }); };
 ACTIONS['wt-del'] = function (el) { wTableDo(el, function (c) { c.closest('table').remove(); return null; }); };
 
 
@@ -727,3 +730,51 @@ document.addEventListener('drop', function (e) {
 });
 
 boot();
+
+// Épingler / désépingler : propre à chaque personne.
+ACTIONS.npin = function (el) {
+  var on = el.dataset.id === '1', id = curId;
+  api('POST', 'notes/' + id + '/pin', { pinned: on }).then(function (r) { upsertNote(r.note); render(); openDetail(id, false); toast(on ? 'Note épinglée en haut' : 'Note désépinglée'); }, fail);
+};
+// Historique des versions d'une note : relire une ancienne version, la restaurer.
+var verList = [];
+ACTIONS.nver = function () {
+  var id = curId;
+  api('GET', 'notes/' + id + '/versions').then(function (r) {
+    verList = r.versions;
+    var rows = verList.length ? verList.map(function (v, i) {
+      var txt = String(v.content || '').replace(/\s+/g, ' ').trim();
+      return '<div class="panel" style="gap:6px"><div class="kv"><b>' + fmtFull(v.at) + '</b><span>' + esc(v.by) + '</span></div><div style="font-weight:600">' + esc(v.title || 'Sans titre') + '</div>' +
+        '<p class="sub" style="margin:0">' + esc(txt.slice(0, 280)) + (txt.length > 280 ? '…' : '') + '</p>' +
+        '<div class="actions"><button class="btn" data-a="nver-restore" data-id="' + i + '">Restaurer cette version</button></div></div>';
+    }).join('') : '<p class="sub">Aucune ancienne version pour l\'instant. L\'état d\'avant chaque série de modifications est gardé ici (30 versions au plus).</p>';
+    openSheet(shead('Historique des versions') + '<p class="sub" style="margin:0">Restaurer remet le titre et le texte de cette version. La version actuelle est elle-même gardée dans l\'historique.</p>' + rows, 'Historique des versions');
+  }, fail);
+};
+ACTIONS['nver-restore'] = function (el) {
+  var v = verList[+el.dataset.id], id = curId;
+  if (!v || !confirm('Restaurer la version du ' + fmtFull(v.at) + ' ?')) return;
+  api('POST', 'notes/' + id + '/versions/' + v.at + '/restore', {}).then(function (r) { upsertNote(r.note); render(); closeModal(); openDetail(id, false); toast('Version restaurée'); }, fail);
+};
+
+// Présence : « Bob modifie cette note en ce moment » (notes partagées). Signal toutes les 20 s pendant qu'on modifie.
+function presenceCheck(id) {
+  var n = noteById(id);
+  if (!n || modal !== 'detail' || curId !== id || !((n.shares && n.shares.length) || (S.user && n.ownerId !== S.user.id))) return;
+  api('GET', 'notes/' + id + '/editing').then(function (r) {
+    if (modal !== 'detail' || curId !== id) return;
+    var old = $('#pres'); if (old) old.remove();
+    var bar = $('#sheet .nbar');
+    if (r.names && r.names.length && bar) bar.insertAdjacentHTML('afterend', '<div class="banner warn" id="pres" role="status">' + esc(r.names.join(', ')) + (r.names.length > 1 ? ' modifient' : ' modifie') + ' cette note en ce moment. Les deux modifications ne se fusionnent pas : la dernière enregistrée l\'emporte (l\'autre reste dans l\'historique des versions).</div>');
+  }, function () { /* rien */ });
+}
+(function () {
+  var orig = openDetail;
+  openDetail = function (id, edit) { var r = orig(id, edit); presenceCheck(id); return r; };
+  setInterval(function () {
+    if (modal !== 'detail' || !curId || !detailEdit) return;
+    var n = noteById(curId);
+    if (!n || !((n.shares && n.shares.length) || (S.user && n.ownerId !== S.user.id))) return;
+    api('POST', 'notes/' + curId + '/editing', {}).then(function () { presenceCheck(curId); }, function () { /* rien */ });
+  }, 20000);
+})();

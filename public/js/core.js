@@ -1,4 +1,4 @@
-var APP_BUILD = 58; // à garder égal à la version de public/sw.js (mainotes-v58) à chaque publication
+var APP_BUILD = 60; // à garder égal à la version de public/sw.js (mainotes-v59) à chaque publication
 /* mAInotes – noyau : accès à l'API, état, synchronisation, file d'envoi hors connexion.
    Tous les chemins sont relatifs : l'app fonctionne à la racine comme sous /mainotes/. */
 'use strict';
@@ -87,12 +87,24 @@ function searchText(n) {
   (n.todos || []).forEach(function (t) { if (t.assignee && userName(t.assignee)) out.push(userName(t.assignee)); });
   return out.filter(Boolean).join('\n');
 }
-function noteText(n) { return [n.content, n.transcript, n.description, todosText(n), linksText(n), n.enrichment ? n.enrichment.explanation : ''].filter(Boolean).join('\n\n'); }
+// Tâches placées dans le texte : une ligne « {{tâche:ID}} » (le texte, la case et la date de la tâche restent dans n.todos).
+var TODO_MARK = /^\{\{tâche:([A-Za-z0-9_-]{6,24})\}\}$/;
+function stripMarks(c) { return String(c || '').replace(/^\s*\{\{tâche:[A-Za-z0-9_-]+\}\}\s*$/gm, '').replace(/\n{3,}/g, '\n\n'); }
+function inlineIds(content) { var out = []; String(content || '').split('\n').forEach(function (l) { var m = TODO_MARK.exec(l.trim()); if (m) out.push(m[1]); }); return out; }
+function noteTodo(noteId, tid) { var n = noteById(noteId); return n ? (n.todos || []).filter(function (t) { return t.id === tid; })[0] || null : null; }
+function todoAnywhere(tid) { for (var i = 0; i < S.notes.length; i++) { var t = (S.notes[i].todos || []).filter(function (x) { return x.id === tid; })[0]; if (t) return t; } return null; }
+function taskRowHtml(noteId, tid) {
+  var t = noteTodo(noteId, tid), n = noteById(noteId);
+  if (!t || !n) return '';
+  var ro = !canEdit(n) || !!n.trashedAt;
+  return '<div class="rtask' + (t.done ? ' done' : '') + '" data-tid="' + tid + '"><button type="button" class="tchk" role="checkbox"' + (ro ? ' disabled' : '') + ' aria-checked="' + !!t.done + '" data-a="todo-toggle" data-id="' + noteId + '" data-tid="' + tid + '" aria-label="' + (t.done ? 'Terminée' : 'À faire') + ' : ' + esc(t.text) + '"></button><span class="ttx">' + esc(t.text) + '</span></div>';
+}
+function noteText(n) { return [stripMarks(n.content), n.transcript, n.description, todosText(n), linksText(n), n.enrichment ? n.enrichment.explanation : ''].filter(Boolean).join('\n\n'); }
 // Fonction « Tâches » activable dans les réglages ; les données restent même désactivée.
 function tasksOn() { return !S.settings || !S.settings.features || S.settings.features.tasks !== false; }
 function aiOn() { return !S.settings || !S.settings.features || S.settings.features.ai !== false; }
 // Mise en forme simple dans le texte d'une note : « # » titre, « - » liste, « > » citation, « --- » séparateur.
-var BLOCK_RE = /^(#{1,3} |[-*] |\d+\. |> |---$|\|.*\|[ \t]*$)/m;
+var BLOCK_RE = /^(\{\{tâche:|#{1,3} |[-*] |\d+\. |> |---$|\|.*\|[ \t]*$)/m;
 var TABLE_ROW = /^\s*\|.*\|\s*$/;
 // Mise en forme dans une ligne : **gras**, *italique*, ~~barré~~, `code`, [texte](adresse).
 var INLINE_RE = /\*\*[^*\n]+\*\*|~~[^~\n]+~~|`[^`\n]+`|(?:^|[\s(])\*[^*\s][^*\n]*\*(?=$|[\s.,;:!?)])|\[[^\]\n]+\]\(https?:\/\/[^)\s]+\)/m;
@@ -126,7 +138,8 @@ function richText(text, selfId) {
       flush(); closeList(); out += tableHtml(rows, selfId, tenv, tix++);
       continue;
     }
-    if ((m = /^(#{1,3}) (.*)$/.exec(line))) { flush(); closeList(); out += '<h3 class="bh bh' + m[1].length + '">' + inlineFmt(m[2], selfId) + '</h3>'; }
+    if ((m = TODO_MARK.exec(line.trim()))) { flush(); closeList(); out += taskRowHtml(selfId, m[1]); }
+    else if ((m = /^(#{1,3}) (.*)$/.exec(line))) { flush(); closeList(); out += '<h3 class="bh bh' + m[1].length + '">' + inlineFmt(m[2], selfId) + '</h3>'; }
     else if ((m = /^[-*] (.*)$/.exec(line))) { flush(); openList('ul'); out += '<li>' + inlineFmt(m[1], selfId) + '</li>'; }
     else if ((m = /^\d+\. (.*)$/.exec(line))) { flush(); openList('ol'); out += '<li>' + inlineFmt(m[1], selfId) + '</li>'; }
     else if ((m = /^> ?(.*)$/.exec(line))) { flush(); closeList(); out += '<blockquote class="bq">' + inlineFmt(m[1], selfId) + '</blockquote>'; }
@@ -243,6 +256,8 @@ function tableEval(grid, hasHead, env, idx) {
 function plainText(text) {
   var lines = String(text || '').split('\n'), out = [], env = tableEnv(tableScan(text)), ti = 0;
   for (var i = 0; i < lines.length; i++) {
+    var tm = TODO_MARK.exec(lines[i].trim());
+    if (tm) { var tt = todoAnywhere(tm[1]); if (tt) out.push((tt.done ? '☑ ' : '☐ ') + tt.text); continue; }
     if (TABLE_NAME.test(lines[i]) && TABLE_ROW.test(lines[i + 1] || '')) { out.push(TABLE_NAME.exec(lines[i])[1].trim() + ' :'); continue; }
     if (TABLE_ROW.test(lines[i])) {
       var rows = [];
@@ -587,6 +602,7 @@ function queueOp(op) {
   if (n) opApply(op, n);
   saveCache();
   if (n && typeof refreshTodos === 'function') refreshTodos(n);
+  if (n && typeof refreshInlineTasks === 'function') refreshInlineTasks(n);
   if (n && op.kind === 'props' && typeof refreshProps === 'function') refreshProps(n, op);
   render();
   flushOps();

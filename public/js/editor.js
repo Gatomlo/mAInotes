@@ -34,6 +34,7 @@ function mdToEditHtml(text) {
   var openList = function (k) { if (list !== k) { closeList(); out += '<' + k + '>'; list = k; } };
   for (var i = 0; i < lines.length; i++) {
     var line = lines[i], m;
+    if ((m = TODO_MARK.exec(line.trim()))) { var tdo = noteTodo(curId, m[1]); if (tdo) { closeList(); out += wTaskHtml(m[1], tdo.text, tdo.done); } continue; }
     if (TABLE_NAME.test(line) && TABLE_ROW.test(lines[i + 1] || '')) { tname = TABLE_NAME.exec(line)[1].trim(); continue; }
     if (TABLE_ROW.test(line)) {
       var rows = [];
@@ -96,6 +97,11 @@ function wBlockMd(node, lines) {
       lines.push((tag === 'UL' ? '- ' : k + '. ') + wInlineMd(own).replace(/\n/g, ' ').trim());
       li.childNodes.forEach(function (c) { if (c.nodeType === 1 && /^(UL|OL)$/.test(c.tagName)) wBlockMd(c, lines); });
     });
+    return;
+  }
+  if (tag === 'DIV' && node.classList.contains('wtask')) {
+    var wtx = node.querySelector('.wttx');
+    if (node.dataset.new !== '1' || (wtx && wtx.textContent.trim())) lines.push('{{tâche:' + node.dataset.tid + '}}');
     return;
   }
   if (tag === 'TABLE') {
@@ -287,13 +293,14 @@ function wFlatten(root) {
   });
   if (moved && a && root.contains(a)) { try { sel.collapse(a, ao); } catch (e) { /* rien */ } }
 }
+function wIsBlockObj(el) { return /^(TABLE|HR)$/.test(el.tagName) || (el.classList && el.classList.contains('wtask')); }
 function wEnds(root) {
   wFlatten(root);
   // Un paragraphe avant et après un tableau ou un séparateur : sans lui, le curseur ne peut pas s'y placer.
   var first = root.firstElementChild, last = root.lastElementChild;
-  if (!first || /^(TABLE|HR)$/.test(first.tagName)) root.insertAdjacentHTML('afterbegin', '<p><br></p>');
+  if (!first || wIsBlockObj(first)) root.insertAdjacentHTML('afterbegin', '<p><br></p>');
   last = root.lastElementChild;
-  if (!last || /^(TABLE|HR)$/.test(last.tagName)) root.insertAdjacentHTML('beforeend', '<p><br></p>');
+  if (!last || wIsBlockObj(last)) root.insertAdjacentHTML('beforeend', '<p><br></p>');
 }
 function wSync(target) {
   var root = wOf(target), ta = $('#' + target);
@@ -345,6 +352,7 @@ var wActs = {
   blk: function (el, tg) {
     var root = wOf(tg);
     root.focus();
+    if (wInTask()) return;
     var m = $('#slashm-' + tg); if (m) m.hidden = true;
     wClearSlash(root);
     var k = el.dataset.id, b = wBlockOf(root), tag = b ? b.tagName : '';
@@ -367,6 +375,7 @@ var wActs = {
   fmt: function (el, tg) {
     var root = wOf(tg), k = el.dataset.id;
     root.focus();
+    if (wInTask()) return;
     if (k === 'b') document.execCommand('bold');
     else if (k === 'i') document.execCommand('italic');
     else if (k === 's') document.execCommand('strikeThrough');
@@ -489,18 +498,99 @@ function openTaskForm(target) {
   var inp = $(target === 'ntext' ? '#atodoin' : '#todoin');
   if (inp) { inp.scrollIntoView({ block: 'nearest' }); inp.focus(); }
 }
+// Bloc « tâche » placé dans le texte : case, texte modifiable, flèches pour le déplacer. Le texte et l'état vivent dans la
+// liste des tâches de la note (n.todos) ; le texte de la note ne garde qu'une ligne « {{tâche:ID}} » à cet endroit.
+function wTaskHtml(tid, text, done) {
+  return '<div class="wtask' + (done ? ' done' : '') + '" data-tid="' + tid + '" contenteditable="false">' +
+    '<button type="button" class="wtchk" role="checkbox" aria-checked="' + !!done + '" aria-label="Tâche terminée" data-a="wt-task-toggle"></button>' +
+    '<span class="wttx" contenteditable="true" data-placeholder="Tâche…" role="textbox" aria-label="Texte de la tâche">' + esc(text || '') + '</span>' +
+    '<span class="wtmv"><button type="button" data-a="wt-task-up" aria-label="Monter la tâche" title="Monter">↑</button><button type="button" data-a="wt-task-down" aria-label="Descendre la tâche" title="Descendre">↓</button></span></div>';
+}
+function wInTask() { var a = document.getSelection().anchorNode, el = a && (a.nodeType === 3 ? a.parentNode : a); return !!(el && el.closest && el.closest('.wtask')); }
+function wTaskEl(html) { var t = document.createElement('div'); t.innerHTML = html; return t.firstChild; }
+function wTaskFocus(blk) {
+  var sp = blk && blk.querySelector('.wttx');
+  if (!sp) return;
+  sp.focus();
+  var r = document.createRange(); r.selectNodeContents(sp); r.collapse(false);
+  var s = document.getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+// Envoie au serveur le texte de la tâche : création au premier texte, puis modification.
+function wTaskSync(blk) {
+  if (!blk || !blk.isConnected) return;
+  var tid = blk.dataset.tid, sp = blk.querySelector('.wttx'), n = noteById(curId);
+  var text = sp ? sp.textContent.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+  if (!n || !text) return;
+  var t = noteTodo(curId, tid);
+  if (!t) { queueOp({ kind: 'todo-add', noteId: curId, tid: tid, text: text, due: null }); delete blk.dataset.new; }
+  else if (t.text !== text) todoCall(curId, 'PATCH', '/' + tid, { text: text });
+}
+var wtTimers = {};
+function wTaskLater(blk) {
+  var k = blk.dataset.tid;
+  clearTimeout(wtTimers[k]);
+  wtTimers[k] = setTimeout(function () { wTaskSync(blk); }, 700);
+}
+// Met à jour les cases (et le texte, si on n'y écrit pas) des tâches affichées dans le texte.
+function refreshInlineTasks(n) {
+  if (!n) return;
+  document.querySelectorAll('.rtask[data-tid], .wtask[data-tid]').forEach(function (el) {
+    var t = (n.todos || []).filter(function (x) { return x.id === el.dataset.tid; })[0];
+    if (!t || curId !== n.id) return;
+    el.classList.toggle('done', !!t.done);
+    var chk = el.querySelector('[role=checkbox]'); if (chk) chk.setAttribute('aria-checked', String(!!t.done));
+    var sp = el.querySelector('.wttx');
+    if (sp && document.activeElement !== sp && sp.textContent !== t.text) sp.textContent = t.text;
+  });
+}
+function wTaskInsertAt(root, text) {
+  var sel = document.getSelection(), a = sel.anchorNode, el = a && (a.nodeType === 3 ? a.parentNode : a);
+  var li = el && el.closest ? el.closest('li') : null;
+  var tid = uid(), blk = wTaskEl(wTaskHtml(tid, text, false));
+  if (!text) blk.dataset.new = '1';
+  if (li && root.contains(li)) {
+    var list = li.parentNode;
+    list.parentNode.insertBefore(blk, list.nextSibling);
+    li.remove();
+    if (!list.children.length) list.remove();
+  } else {
+    var b = wBlockOf(root);
+    if (!b) root.appendChild(blk);
+    else if (b.tagName === 'TABLE' || b.tagName === 'HR' || (b.classList && b.classList.contains('wtask')) || /^(UL|OL)$/.test(b.tagName)) b.parentNode.insertBefore(blk, b.nextSibling);
+    else if (text || !b.textContent.trim() || b.textContent.trim() === '/') b.parentNode.replaceChild(blk, b);
+    else b.parentNode.insertBefore(blk, b.nextSibling);
+  }
+  return blk;
+}
 function wTask(target) {
   var root = wOf(target);
   if (!root) return;
   root.focus();
   var m = $('#slashm-' + target); if (m) m.hidden = true;
+  if (target === 'ntext') { wTaskNew(root, target); return; }
+  var sel = document.getSelection(), a = sel.anchorNode, el = a && (a.nodeType === 3 ? a.parentNode : a);
+  if (el && el.closest && el.closest('.wtask')) { wTaskFocus(el.closest('.wtask')); return; } // déjà dans une tâche
+  var li = el && el.closest ? el.closest('li') : null, text = '';
+  if (li && root.contains(li)) text = wInlineMd(li).replace(/\n/g, ' ').trim();
+  else {
+    var b = wBlockOf(root);
+    if (b && b.tagName !== 'TABLE' && b.tagName !== 'HR' && !(b.classList && b.classList.contains('wtask'))) text = wInlineMd(b).replace(/\n/g, ' ').trim();
+  }
+  if (text === '/') text = '';
+  text = text.replace(/\[\[([^\]]+)\]\]/g, '$1').replace(/\*\*|~~|`/g, '').slice(0, 300);
+  var blk = wTaskInsertAt(root, text);
+  wEnds(root);
+  if (text) wTaskSync(blk);
+  wTaskFocus(blk);
+  wAfter(target);
+}
+// Nouvelle note : les tâches ne reçoivent un emplacement qu'après l'enregistrement de la note ; elles se listent sous le texte.
+function wTaskNew(root, target) {
   var sel = document.getSelection(), a = sel.anchorNode, el = a && (a.nodeType === 3 ? a.parentNode : a);
   var li = el && el.closest ? el.closest('li') : null, text = '';
   if (li && root.contains(li)) {
     text = wInlineMd(li).replace(/\n/g, ' ').trim();
-    var list = li.parentNode;
-    li.remove();
-    if (!list.children.length) list.remove();
+    var list = li.parentNode; li.remove(); if (!list.children.length) list.remove();
   } else {
     var b = wBlockOf(root);
     if (b && b.tagName !== 'TABLE' && b.tagName !== 'HR') {
@@ -512,14 +602,31 @@ function wTask(target) {
   text = text.replace(/\[\[([^\]]+)\]\]/g, '$1').replace(/\*\*|~~|`/g, '').slice(0, 300);
   wAfter(target);
   if (!text) { openTaskForm(target); return; }
-  if (target === 'ntext') { add.todos = (add.todos || []).concat([text]); renderAddTodos(); toast('Tâche ajoutée'); }
-  else { todoCall(curId, 'POST', '', { text: text }); toast('Tâche ajoutée'); }
+  add.todos = (add.todos || []).concat([text]); renderAddTodos(); toast('Tâche ajoutée');
+}
+function wTaskMove(blk, dir) {
+  var other = dir < 0 ? blk.previousElementSibling : blk.nextElementSibling;
+  if (!other) return;
+  if (dir < 0) blk.parentNode.insertBefore(blk, other); else blk.parentNode.insertBefore(blk, other.nextSibling);
+  var root = blk.closest('.wedit');
+  wTaskFocus(blk);
+  if (root) wAfter(root.dataset.target);
+}
+function wTaskRemove(blk, root) {
+  var tid = blk.dataset.tid, prev = blk.previousElementSibling, next = blk.nextElementSibling;
+  clearTimeout(wtTimers[tid]);
+  blk.remove();
+  if (noteTodo(curId, tid)) todoCall(curId, 'DELETE', '/' + tid);
+  wEnds(root);
+  var to = prev || next;
+  if (to && to.classList && to.classList.contains('wtask')) wTaskFocus(to); else if (to) wPlace(to);
+  wAfter(root.dataset.target);
 }
 
 /* ---------- Événements de l'éditeur ---------- */
 document.addEventListener('mousedown', function (e) {
   // Les boutons de mise en forme ne volent pas le curseur de l'éditeur.
-  if (e.target.closest && e.target.closest('.btools button, .slashm button, .wtbar button, .wfm button') && document.querySelector('.wedit')) e.preventDefault();
+  if (e.target.closest && e.target.closest('.btools button, .slashm button, .wtbar button, .wfm button, .wtask button') && document.querySelector('.wedit')) e.preventDefault();
 });
 /* ---------- Choisir les cellules d'un calcul à la souris ----------
    Dans une cellule « =… » dont le curseur suit un opérateur (=, +, (, ; …), un clic sur une autre cellule insère son adresse ;
@@ -600,6 +707,8 @@ document.addEventListener('focusin', function (e) {
   if (td) { td.textContent = td.dataset.f; delete td.dataset.f; wPlace(td); }
 });
 document.addEventListener('focusout', function (e) {
+  var ft = e.target.closest && e.target.closest('.wtask');
+  if (ft) { clearTimeout(wtTimers[ft.dataset.tid]); wTaskSync(ft); }
   var root = e.target.closest && e.target.closest('.wedit');
   if (root) wfHide();
   if (root) setTimeout(function () { wCalc(root); wSync(root.dataset.target); }, 0);
@@ -608,6 +717,8 @@ document.addEventListener('input', function (e) {
   var root = e.target.closest && e.target.closest('.wedit');
   if (!root) return;
   var tg = root.dataset.target;
+  var inTask = e.target.closest && e.target.closest('.wtask');
+  if (inTask) { wTaskLater(inTask); wSync(tg); if (typeof scheduleAuto === 'function') scheduleAuto(); return; }
   // Raccourcis d'écriture : « # », « - », « 1. », « > » en début de ligne, puis espace.
   var b = wBlockOf(root);
   if (b && b.tagName === 'P' && e.inputType === 'insertText') {
@@ -631,6 +742,31 @@ document.addEventListener('keydown', function (e) {
   var root = e.target.closest && e.target.closest('.wedit');
   if (!root) return;
   var tg = root.dataset.target;
+  var ttx = e.target.closest && e.target.closest('.wttx');
+  if (ttx) {
+    var blk = ttx.closest('.wtask');
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); wTaskMove(blk, e.key === 'ArrowUp' ? -1 : 1); return; }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!ttx.textContent.trim()) { // Entrée sur une tâche vide : on sort de la liste de tâches
+        var np = document.createElement('p'); np.innerHTML = '<br>';
+        blk.parentNode.insertBefore(np, blk.nextSibling);
+        wTaskRemove(blk, root); wPlace(np); return;
+      }
+      wTaskSync(blk);
+      var nb2 = wTaskEl(wTaskHtml(uid(), '', false)); nb2.dataset.new = '1';
+      blk.parentNode.insertBefore(nb2, blk.nextSibling);
+      wTaskFocus(nb2); wAfter(tg); return;
+    }
+    if (e.key === 'Backspace' && !ttx.textContent.trim()) { e.preventDefault(); wTaskRemove(blk, root); return; }
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.altKey) {
+      var sib = e.key === 'ArrowUp' ? blk.previousElementSibling : blk.nextElementSibling;
+      if (sib) { e.preventDefault(); if (sib.classList.contains('wtask')) wTaskFocus(sib); else wPlace(sib); }
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && /^[bik]$/i.test(e.key)) e.preventDefault(); // pas de mise en forme dans une tâche
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && !e.altKey) {
     var k = String(e.key).toLowerCase();
     if (k === 'b' || k === 'i') { e.preventDefault(); wActs.fmt({ dataset: { id: k } }, tg); return; }
@@ -669,6 +805,7 @@ document.addEventListener('paste', function (e) {
   e.preventDefault();
   var t = (e.clipboardData || window.clipboardData).getData('text/plain').replace(/\r\n?/g, '\n');
   if (!t) return;
+  if (e.target.closest && e.target.closest('.wttx')) { document.execCommand('insertText', false, t.split('\n')[0]); return; }
   // Cellules copiées depuis Excel, Sheets ou LibreOffice (séparées par des tabulations) : un vrai tableau.
   var tsv = t.replace(/\n+$/, '').split('\n');
   if (!wCell(root) && t.indexOf('\t') > -1 && tsv.every(function (l) { return l.indexOf('\t') > -1; })) {

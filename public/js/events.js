@@ -426,6 +426,14 @@ ACTIONS['wt-delrow'] = function (el) { wTableDo(el, function (c) { return wTable
 ACTIONS['wt-delcol'] = function (el) { wTableDo(el, function (c) { return wTable.delCol(c); }); };
 ACTIONS['todo-form'] = function (el) { openTaskForm(el.dataset.target || 'd-content'); };
 ACTIONS['atodo-form'] = function () { openTaskForm('ntext'); };
+ACTIONS['wt-task-toggle'] = function (el) {
+  var blk = el.closest('.wtask'), t = blk && noteTodo(curId, blk.dataset.tid);
+  if (!t) { toast('Écrivez d\'abord le texte de la tâche.'); return; }
+  todoCall(curId, 'PATCH', '/' + t.id, { done: !t.done });
+  var root = blk.closest('.wedit'); if (root) wSync(root.dataset.target);
+};
+ACTIONS['wt-task-up'] = function (el) { wTaskMove(el.closest('.wtask'), -1); };
+ACTIONS['wt-task-down'] = function (el) { wTaskMove(el.closest('.wtask'), 1); };
 ACTIONS['wt-calc'] = function (el) { wTableDo(el, function (c) { if (c.tagName === 'TD' && c.textContent.charAt(0) !== '=') c.textContent = '=' + c.textContent.replace(/^\s+$/, ''); return c; }); };
 ACTIONS['wt-sort'] = function (el) { wTableDo(el, function (c) { return wTable.sort(c); }); };
 ACTIONS['wt-total'] = function (el) { wTableDo(el, function (c) { return wTable.total(c); }); };

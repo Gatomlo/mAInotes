@@ -303,7 +303,7 @@ function openDetail(id, edit) {
     (n.status === 'error' && n.error ? '<div class="err">' + esc(n.error) + '</div>' : '') +
     (n.status === 'pending' && (n.pendingReason === 'budget' || n.pendingReason === 'config' || n.pendingReason === 'quota') ? '<div class="err">' + esc((n.error || 'Analyse en attente.').replace(/ Nouvel essai.*$/, '')) + (n.retryAt ? ' Nouvel essai automatique à ' + new Date(n.retryAt).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) + '.' : '') + '</div>' : '');
   var classBlock = n.type !== 'synthesis' ? '<div class="ngrid"><div class="nf"><label class="l" for="d-cat">Carnet</label><select id="d-cat" class="field">' + opts + '</select>' + (n.notebookChosen ? '<div class="help"><span>Carnet choisi à la création : l\'IA ne le change pas.</span></div>' : '') + '</div>' +
-    '<div class="nf"><label class="l" for="dtagq">Tags</label><div class="sel" id="dsel"></div><div class="cbx"><input id="dtagq" class="field" role="combobox" aria-expanded="false" aria-controls="dtaglist" aria-autocomplete="list" autocomplete="off" placeholder="Rechercher ou créer un tag…"><div class="list2" id="dtaglist" role="listbox" hidden></div></div></div></div>' : '';
+    '<div class="nf"><label class="l" for="dtagq">Tags</label><div class="cbx"><input id="dtagq" class="field" role="combobox" aria-expanded="false" aria-controls="dtaglist" aria-autocomplete="list" autocomplete="off" placeholder="Rechercher ou créer un tag…"><div class="list2" id="dtaglist" role="listbox" hidden></div></div><div class="sel" id="dsel"></div></div></div>' : '';
   openSheet('<div class="nbar"><span class="ncrumb"><b>Modification</b><span id="dstate" class="dstate" role="status" aria-live="polite">Enregistrement automatique</span></span><button type="button" class="nbtn ghost" data-a="dcancel">Annuler</button><button type="button" class="nbtn primary" data-a="dsave">Terminer</button></div>' +
     (n.trashedAt ? '<div class="banner warn">Cette note est dans la corbeille.<button data-a="restore" data-id="' + n.id + '">Restaurer</button></div>' : '') +
     '<div><label class="sr" for="d-title">Titre</label><input id="d-title" class="ntitle-in" value="' + esc(n.title) + '" maxlength="200" placeholder="Titre de la note"></div>' +
@@ -399,7 +399,9 @@ function todosHtml(n) {
   var today = todayStr();
   var ro = !canEdit(n) || !!n.trashedAt;
   var people = (n.participants || []).filter(function (id) { return userName(id); });
-  var list = (n.todos || []).map(function (t) {
+  var inl = inlineIds(n.content).concat([].map.call(document.querySelectorAll('.wedit .wtask[data-tid]'), function (e) { return e.dataset.tid; })); // les tâches placées dans le texte s'affichent là, pas ici
+  var shownTodos = (n.todos || []).filter(function (t) { return inl.indexOf(t.id) < 0; });
+  var list = shownTodos.map(function (t) {
     var due = t.due || n.due, late = !t.done && due && due < today;
     var chips = (t.assignee ? '<span class="chip">' + esc(userName(t.assignee)) + (S.user && t.assignee === S.user.id ? ' (moi)' : '') + '</span>' : '') +
       (t.due || t.time ? '<span class="tdue' + (late ? ' late' : t.due === today ? ' today' : '') + '">' + esc((t.due ? (t.due === today ? 'Aujourd\'hui' : fmtDay(t.due)) : '') + (t.due && t.time ? ' · ' : '') + (t.time || '')) + '</span>' : '') +
@@ -412,7 +414,7 @@ function todosHtml(n) {
       (ro ? '' : '<button type="button" class="iconbtn tmore' + (opened ? ' on' : '') + '" data-a="todo-edit" data-id="' + n.id + '" data-tid="' + t.id + '" aria-label="Date et assignation : ' + esc(t.text) + '" aria-expanded="' + opened + '">' + I('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', 18) + '</button>' +
         '<button type="button" class="iconbtn" data-a="todo-del" data-id="' + n.id + '" data-tid="' + t.id + '" aria-label="Supprimer la tâche : ' + esc(t.text) + '">' + I(IC.x, 18) + '</button>') + editor + '</li>';
   }).join('');
-  var s = todoStats(n);
+  var s = todoStats({ todos: shownTodos });
   var formOpen = todoForm === n.id;
   if (!list && (ro || !formOpen)) return '<div id="todobox" hidden></div>'; // pas de formulaire de base : le bouton ☑ de la barre l'ouvre
   return '<div id="todobox"><div class="l">Tâches' + (s.total ? ' · ' + s.done + '/' + s.total : '') + '</div>' +

@@ -919,3 +919,22 @@ body.carmode .sfoot .btn{height:64px!important;min-height:64px!important;font-si
 .wtbar .bt{font-weight:500}
 .wtbar .danger button{color:var(--danger,#b3261e)}
 @media (max-width:759px){.wtbar button{height:44px;min-width:44px}.wtbar .bt{display:none}.wtbar .bgrp{flex-wrap:nowrap}}
+/* Carnet et tags : les deux champs sur la même ligne ; les tags choisis s'affichent sous le champ. */
+.ngrid{align-items:start}
+.ngrid .sel:empty{display:none}
+.ngrid .sel{margin-top:8px}
+
+/* Tâches placées dans le texte (éditeur et lecture) */
+.wtask,.rtask{display:flex;align-items:flex-start;gap:10px;margin:2px 0;padding:4px 6px;border-radius:10px}
+.wtask:hover,.wtask:focus-within{background:var(--chip)}
+.wtask .wtchk,.rtask .tchk{flex:none;width:22px;height:22px;margin-top:3px;border:2px solid var(--line-strong);border-radius:7px;background:var(--surface);padding:0}
+.wtask.done .wtchk,.rtask.done .tchk{background:var(--accent);border-color:var(--accent)}
+.wtask.done .wtchk::after,.rtask.done .tchk::after{content:"✓";color:var(--accent-ink,#fff);font-size:14px;line-height:1;font-weight:800}
+.wttx,.rtask .ttx{flex:1;min-width:0;outline:none;font-size:18px;line-height:1.5;overflow-wrap:anywhere}
+.wttx:empty::before{content:attr(data-placeholder);color:var(--muted)}
+.wtask.done .wttx,.rtask.done .ttx{color:var(--muted);text-decoration:line-through}
+.wtmv{flex:none;display:flex;gap:2px;opacity:0}
+.wtask:hover .wtmv,.wtask:focus-within .wtmv{opacity:1}
+.wtmv button{width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:15px}
+.wtmv button:hover{background:var(--surface)}
+@media (hover:none){.wtmv{opacity:1}}

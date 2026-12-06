@@ -65,7 +65,7 @@ et qu'ils ne sont pas activés.
 
 ## 3 bis. Installer sur le téléphone
 
-Dans l'application : **Réglages › Installer sur cet appareil**. Choisissez l'ouverture sur l'accueil
+Dans l'application : **Compte › Installer sur cet appareil**. Choisissez l'ouverture sur l'accueil
 (« Mes notes ») ou directement sur la création d'une note (« Nouvelle note »), puis :
 
 - **Android (Chrome)** : bouton « Installer » du panneau, ou menu ⋮ › Installer l'application ;

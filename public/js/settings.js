@@ -136,7 +136,6 @@ function renderSet() {
   }).join('');
 
   $('#view-set').innerHTML =
-    '<div class="panel" id="installpanel"></div>' +
     '<p class="sub">Tout ce qui pilote l\'IA et la consommation. Les clés restent sur le serveur, chiffrées, et ne sont jamais réaffichées.</p>' +
     '<div class="sec"><h2 style="font-size:18px">Fournisseurs, clés et budget</h2><button class="btn" data-a="log-open">Journal des appels</button></div>' +
     '<p class="sub">Coûts estimés à partir des jetons consommés ; seule la facture du fournisseur fait foi. Alerte à 80 %, blocage à 100 % : les notes restent alors en attente, sans perte.</p>' +
@@ -179,7 +178,6 @@ function renderSet() {
     '<div class="panel"><h3>Carnets et tags</h3><div class="actions"><button class="btn" data-a="tab" data-id="cats">Gérer les carnets et les tags</button></div></div>' +
     '<div class="savebar" id="savebar" hidden><span>Modifications non enregistrées</span><button class="btn primary" data-a="set-save" id="setsave">Enregistrer les réglages</button></div>';
   setDirty = false;
-  renderInstall();
   if (isAdmin()) renderUsers();
   autoRefreshModels();
 }
@@ -266,6 +264,7 @@ function renderAccount() {
     $('#view-account').innerHTML =
       '<div class="sec" style="margin-top:8px"><p class="sub" style="margin:0;flex:1 1 200px">' + esc(u.name || u.login) + ' · ' + (u.role === 'admin' ? 'administrateur' : 'compte') + ', créé le ' + fmtFull(u.createdAt) + '.</p><button class="btn" data-a="logout">Se déconnecter</button></div>' +
       (u.mustChangePassword ? '<div class="banner warn">Votre mot de passe a été défini par l\'administrateur : choisissez-en un nouveau ci-dessous.</div>' : '') +
+      '<div class="panel" id="installpanel"></div>' +
       '<div id="notifybox"></div>' +
       '<form class="panel" id="f-profile"><h3>Profil</h3>' +
       '<div><label class="l" for="acc-name">Nom affiché</label><input id="acc-name" class="field" maxlength="80" value="' + esc(u.name) + '" autocomplete="name"></div>' +
@@ -294,6 +293,7 @@ function renderAccount() {
       '<div class="err" id="del-err" role="alert" hidden></div>' +
       '<div class="actions"><button type="submit" class="btn danger">Supprimer définitivement</button></div></form>';
     bindAccountForms(u);
+    renderInstall();
     renderNotify();
     accordionize($('#view-account'));
   }, function (e) { $('#view-account').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });

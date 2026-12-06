@@ -341,6 +341,7 @@ function wUi(root) {
   var bar = $('#wtb-' + root.dataset.target);
   if (!bar) return;
   bar.hidden = !wCell(root);
+  root.classList.toggle('wf-on', !!wFormulaCell(root));
   // La barre du tableau se colle juste sous la barre de mise en forme quand on défile.
   var bt = bar.previousElementSibling;
   if (!bar.hidden && bt && bt.classList.contains('btools')) bar.style.top = ((parseFloat(getComputedStyle(bt).top) || 0) + bt.offsetHeight) + 'px';
@@ -422,6 +423,65 @@ document.addEventListener('mousedown', function (e) {
   // Les boutons de mise en forme ne volent pas le curseur de l'éditeur.
   if (e.target.closest && e.target.closest('.btools button, .slashm button, .wtbar button, .wfm button') && document.querySelector('.wedit')) e.preventDefault();
 });
+/* ---------- Choisir les cellules d'un calcul à la souris ----------
+   Dans une cellule « =… » dont le curseur suit un opérateur (=, +, (, ; …), un clic sur une autre cellule insère son adresse ;
+   un glisser sur plusieurs cellules insère la plage ; un clic sur un titre de colonne insère la colonne entière.
+   Une cellule d'un autre tableau s'écrit avec le nom du tableau ([Nom].B2) ou T1.B2. */
+function wFormulaCell(root) {
+  var cur = wCell(root), sel = document.getSelection();
+  if (!cur || cur.tagName === 'TH' || !sel.rangeCount) return null;
+  var r = sel.getRangeAt(0), pre = r.cloneRange();
+  pre.selectNodeContents(cur); pre.setEnd(r.startContainer, r.startOffset);
+  var before = pre.toString().replace(/[​ ]/g, ' ');
+  return before.charAt(0) === '=' && /[=+\-*\/(;%<>:]\s*$/.test(before) ? cur : null;
+}
+function wRefText(root, cur, a, b) {
+  var tb = a.closest('table'), tbs = Array.prototype.slice.call(root.querySelectorAll('table'));
+  var head = tb.rows.length && tb.rows[0].cells.length && tb.rows[0].cells[0].tagName === 'TH';
+  var letter = function (c) { return tableColName(c.cellIndex); };
+  var rowOf = function (c) { return Array.prototype.indexOf.call(tb.rows, c.parentNode) + 1; };
+  var prefix = '';
+  if (tb !== cur.closest('table')) {
+    var nm = wTableName(tb), first = nm && tbs.filter(function (x) { return wTableName(x).toLowerCase() === nm.toLowerCase(); })[0];
+    prefix = nm && first === tb && !/[\]\n]/.test(nm) ? '[' + nm + '].' : 'T' + (tbs.indexOf(tb) + 1) + '.';
+  }
+  if (a.tagName === 'TH' && head) return prefix + letter(a);
+  if (a === b || b.closest('table') !== tb) return prefix + letter(a) + rowOf(a);
+  var c1 = Math.min(a.cellIndex, b.cellIndex), c2 = Math.max(a.cellIndex, b.cellIndex), r1 = Math.min(rowOf(a), rowOf(b)), r2 = Math.max(rowOf(a), rowOf(b));
+  return prefix + tableColName(c1) + r1 + ':' + tableColName(c2) + r2;
+}
+var wPick = null;
+function wPickMark() {
+  document.querySelectorAll('.wsel').forEach(function (x) { x.classList.remove('wsel'); });
+  if (!wPick) return;
+  var a = wPick.from, b = wPick.to, tb = a.closest('table');
+  if (a.tagName === 'TH' || b.closest('table') !== tb) { a.classList.add('wsel'); return; }
+  var c1 = Math.min(a.cellIndex, b.cellIndex), c2 = Math.max(a.cellIndex, b.cellIndex);
+  var r1 = Math.min(a.parentNode.rowIndex, b.parentNode.rowIndex), r2 = Math.max(a.parentNode.rowIndex, b.parentNode.rowIndex);
+  Array.prototype.forEach.call(tb.rows, function (row) { if (row.rowIndex >= r1 && row.rowIndex <= r2) Array.prototype.forEach.call(row.cells, function (c) { if (c.cellIndex >= c1 && c.cellIndex <= c2) c.classList.add('wsel'); }); });
+}
+document.addEventListener('mousedown', function (e) {
+  var root = e.target.closest && e.target.closest('.wedit'), td = root && e.target.closest('td,th');
+  if (!td || e.button) return;
+  var cur = wFormulaCell(root);
+  if (!cur || cur === td) return;
+  e.preventDefault();
+  wPick = { root: root, cur: cur, from: td, to: td };
+  wPickMark();
+}, true);
+document.addEventListener('mouseover', function (e) {
+  if (!wPick) return;
+  var td = e.target.closest && e.target.closest('td,th');
+  if (td && wPick.root.contains(td)) { wPick.to = td; wPickMark(); }
+});
+document.addEventListener('mouseup', function () {
+  if (!wPick) return;
+  var p = wPick; wPick = null; wPickMark();
+  var ref = wRefText(p.root, p.cur, p.from, p.to);
+  p.cur.focus();
+  document.execCommand('insertText', false, ref);
+  wAfter(p.root.dataset.target);
+});
 document.addEventListener('selectionchange', function () {
   var sel = document.getSelection();
   if (!sel || !sel.rangeCount) return;
@@ -429,6 +489,7 @@ document.addEventListener('selectionchange', function () {
   root = root && root.closest ? root.closest('.wedit') : null;
   if (!root) return;
   wRange = sel.getRangeAt(0).cloneRange();
+  if (!wPick) wCalc(root); // une formule qu'on vient de quitter se calcule aussitôt
   wUi(root);
 });
 document.addEventListener('focusin', function (e) {

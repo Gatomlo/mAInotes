@@ -148,7 +148,8 @@ function tableCells(line) {
   return t.split('|').map(function (c) { return c.trim(); });
 }
 function tableNum(txt) {
-  var t = String(txt || '').replace(/[\s\u00a0€$£]/g, '').replace(',', '.');
+  // La mise en forme (gras, italique, barré, code) et les caractères invisibles ne comptent pas : « **4** » vaut 4.
+  var t = String(txt || '').replace(/[\u200b\u2060\ufeff]/g, '').replace(/\*\*|~~|`|\*/g, '').replace(/[\s\u00a0€$£]/g, '').replace(',', '.');
   return /^[-+]?\d+(\.\d+)?$/.test(t) ? parseFloat(t) : null;
 }
 function tableColName(i) { return String.fromCharCode(65 + i); }

@@ -78,7 +78,7 @@ function wInlineMd(node) {
   return s;
 }
 function wTableName(tb) { var c = tb.caption; return c ? c.textContent.replace(/[\s\u200b]+/g, ' ').trim() : ''; }
-function wCellMd(td) { return wUnmark((td.dataset.f || wInlineMd(td)).replace(/\s*\n\s*/g, ' ').trim()).replace(/\|/g, '∣'); }
+function wCellMd(td) { return wCellSrc(td).replace(/\|/g, '∣'); }
 function wBlockMd(node, lines) {
   if (node.nodeType === 3) { var t = node.nodeValue.replace(/ /g, ' '); if (t.trim()) lines.push(t.trim()); return; }
   if (node.nodeType !== 1) return;
@@ -129,7 +129,13 @@ function wMd(root) {
 /* ---------- Tableaux : calculs et rangées ---------- */
 // Une formule reste une formule même si la cellule est en gras, italique… (« **=A2+B2** » vaut « =A2+B2 »).
 function wUnmark(r) { var m = /^(?:\*\*|\*|~~|`)+\s*(=[^]*?)\s*(?:\*\*|\*|~~|`)+$/.exec(r); return m ? m[1] : r; }
-function wRaw(td) { return wUnmark((td.dataset.f || wInlineMd(td)).replace(/\s*\n\s*/g, ' ').trim()); }
+// Texte source d'une cellule. Une cellule calculée garde sa formule (data-f) et le résultat affiché (data-d) : si le texte
+// affiché n'est plus ce résultat, la personne a écrit par-dessus et c'est le texte à l'écran qui compte.
+function wCellSrc(td) {
+  var kept = td.dataset.f && (td.dataset.d === undefined || td.textContent === td.dataset.d);
+  return wUnmark((kept ? td.dataset.f : wInlineMd(td)).replace(/\s*\n\s*/g, ' ').trim());
+}
+function wRaw(td) { return wCellSrc(td); }
 // Recalcule les cellules « =… » (sauf celle qu'on est en train de modifier).
 function wInfo(root) {
   return Array.prototype.map.call(root.querySelectorAll('table'), function (tb) {
@@ -173,9 +179,10 @@ function wCalc(root) {
           td.dataset.f = raw;
           var v = calc(ci, ri);
           if (td.textContent !== v) td.textContent = v;
+          td.dataset.d = v;
           td.classList.add('num');
         } else {
-          if (!active) delete td.dataset.f;
+          if (!active) { delete td.dataset.f; delete td.dataset.d; }
           td.classList.toggle('num', raw.charAt(0) === '=' || tableNum(raw) !== null);
         }
       });
@@ -580,6 +587,11 @@ document.addEventListener('selectionchange', function () {
   root = root && root.closest ? root.closest('.wedit') : null;
   if (!root) return;
   wRange = sel.getRangeAt(0).cloneRange();
+  // On entre dans une cellule calculée : on montre sa formule, pas son résultat.
+  var ac = wCell(root);
+  if (ac && ac.dataset.f && ac.dataset.d !== undefined && ac.textContent === ac.dataset.d && !wPick) {
+    var fm = ac.dataset.f; delete ac.dataset.f; delete ac.dataset.d; ac.textContent = fm; wPlace(ac); return;
+  }
   if (!wPick) wCalc(root); // une formule qu'on vient de quitter se calcule aussitôt
   wUi(root);
 });

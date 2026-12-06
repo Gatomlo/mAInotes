@@ -410,7 +410,8 @@ function wfHide() { var m = $('#wfm'); if (m) m.hidden = true; wfOn = null; }
 function wfShow(root, cell) {
   var txt = cell.textContent.trim();
   var q = /^=([A-Za-zÀ-ÿ]*)$/.exec(txt);
-  if (!q) { wfHide(); return; }
+  // « = » seul : pas de menu, il recouvrirait les cellules à choisir (l'aide sous la barre du tableau suffit).
+  if (!q || !q[1]) { wfHide(); return; }
   var col = String.fromCharCode(65 + cell.cellIndex), key = q[1].toLowerCase();
   wfItems = WF.filter(function (f) { return !key || f[0].indexOf(key) === 0; });
   if (!wfItems.length) { wfHide(); return; }

@@ -194,23 +194,23 @@ function renderInstall() {
   var choice = function (v, img, title, sub) {
     return '<button type="button" data-a="install-pref" data-id="' + v + '" aria-pressed="' + (pref === v) + '"><img src="icons/' + img + '" alt="">' + title + '<small>' + sub + '</small></button>';
   };
-  var how = installPrompt ? '<div class="actions"><button class="btn primary" data-a="install-go">' + I(IC.upload, 18) + 'Installer « ' + (pref === 'new' ? 'Nouvelle note' : 'Mes notes') + ' »</button></div>'
+  var how = installPrompt ? '<div class="actions"><button class="btn primary" data-a="install-go">' + I(IC.upload, 18) + 'Installer « ' + (pref === 'new' ? 'Nouvelle note' : 'mAInotes') + ' »</button></div>'
     : ios ? '<div class="help"><span>Sur iPhone ou iPad, dans <b>Safari</b> : bouton <b>Partager</b> (carré avec une flèche) › <b>Sur l\'écran d\'accueil</b> › Ajouter.</span></div>'
     : android ? '<div class="help"><span>Dans <b>Chrome</b> : menu <b>⋮</b> › <b>Installer l\'application</b> (ou « Ajouter à l\'écran d\'accueil »).</span></div>'
     : '<div class="help"><span>Dans Chrome ou Edge : icône d\'installation à droite de la barre d\'adresse, ou menu › Installer.</span></div>';
   box.innerHTML = '<h3>Installer sur cet appareil</h3>' +
     (isInstalled() ? '<p class="sub" style="margin:0">' + I(IC.check || '<path d="m5 12 5 5 9-10"/>', 14) + ' Vous utilisez l\'application installée, en plein écran.</p>' : '<p class="sub" style="margin:0">L\'application s\'ouvre en plein écran, comme une application du téléphone. Choisissez sur quoi elle s\'ouvre :</p>') +
-    '<div class="install-choice">' + choice('home', 'icon-192.png', 'Mes notes', 'Ouvre l\'accueil') + choice('new', 'new-192.png', 'Nouvelle note', 'Ouvre directement la création d\'une note') + '</div>' +
+    '<div class="install-choice">' + choice('home', 'icon-192.png', 'mAInotes', 'Ouvre l\'accueil') + choice('new', 'new-192.png', 'Nouvelle note', 'Ouvre directement la création d\'une note') + '</div>' +
     how +
     '<div class="help"><span><b>Mode voiture</b> : cette adresse ouvre l\'enregistrement et le démarre aussitôt ; la note est enregistrée dès que vous touchez le gros bouton d\'arrêt. Il ne s\'active que par cette adresse : dans Routines (Samsung), Tasker ou MacroDroid, créez « quand le Bluetooth de la voiture se connecte, ouvrir cette adresse ». Il s\'éteint tout seul après 10 minutes sans enregistrement :<br><input class="field" readonly value="' + esc(new URL('./?action=new&type=voice&car=1', location.href).href) + '" onclick="this.select()" aria-label="Adresse du mode voiture" style="margin-top:6px"></span></div>' +
-    '<div class="help"><span>Pour avoir les deux icônes, installez une fois avec chaque choix. Sur Android, un appui long sur l\'icône « Mes notes » propose aussi les raccourcis Écrire, Parler et Photo.</span></div>';
+    '<div class="help"><span>Pour avoir les deux icônes, installez une fois avec chaque choix. Sur Android, un appui long sur l\'icône « mAInotes » propose aussi les raccourcis Écrire, Parler et Photo.</span></div>';
   accordionize(box.parentNode);
 }
 function setInstallPref(v) {
   try { localStorage.setItem('mainotes-install', v); } catch (e) { /* rien */ }
   $('#manifest-link').href = v === 'new' ? 'manifest-new.json' : 'manifest.json';
   $('#apple-icon').href = v === 'new' ? 'icons/new-apple-touch-icon.png' : 'icons/apple-touch-icon.png';
-  $('#apple-title').content = v === 'new' ? 'Nouvelle note' : 'Mes notes';
+  $('#apple-title').content = v === 'new' ? 'Nouvelle note' : 'mAInotes';
   // Safari (iPhone) installe l'adresse affichée : on la fait correspondre au choix.
   try { history.replaceState(null, '', v === 'new' ? './?action=new' : './'); } catch (e) { /* rien */ }
   renderInstall();

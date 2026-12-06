@@ -23,7 +23,7 @@ function showAuth(mode, st) {
       '</form></div>';
   } else if (mode === 'login') {
     h = '<div class="auth"><form class="panel" id="authform" autocomplete="on">' +
-      '<h1>Mes notes</h1><p class="sub" style="margin:0">Connectez-vous pour retrouver vos notes sur cet appareil.</p>' +
+      '<h1>mAInotes</h1><p class="sub" style="margin:0">Connectez-vous pour retrouver vos notes sur cet appareil.</p>' +
       '<div><label class="l" for="a-login">Identifiant</label><input id="a-login" class="field" autocomplete="username" required></div>' +
       '<div><label class="l" for="a-pw">Mot de passe</label><div class="pw-row"><input id="a-pw" type="password" class="field" autocomplete="current-password" required><button type="button" class="btn" data-a="pw-toggle" data-id="a-pw">Afficher</button></div></div>' +
       '<div class="err" id="a-err" role="alert" hidden></div>' +

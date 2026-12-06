@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Mes notes – carnet intelligent",
-  "short_name": "Mes notes",
+  "name": "mAInotes – carnet intelligent",
+  "short_name": "mAInotes",
   "description": "Notes texte, vocales et images rangées automatiquement dans des carnets et des tags.",
   "lang": "fr-BE",
   "start_url": "./",

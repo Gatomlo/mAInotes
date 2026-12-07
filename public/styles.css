@@ -954,3 +954,18 @@ body.carmode .sfoot .btn{height:64px!important;min-height:64px!important;font-si
 
 /* Nouvelle note (texte) : pleine largeur sur ordinateur, comme la fiche d'une note. */
 @media (min-width:760px){.overlay:has(.sheet.addtext){padding:12px}.sheet.addtext{max-width:none;max-height:100%;height:100%;padding-inline:clamp(28px,6vw,120px)}}
+
+/* Nouvelle note allégée (texte) : barre du haut avec carnet, vocal, image et Enregistrer ; une ligne d'options en bas. */
+.abar{display:flex;align-items:center;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.acrumb{flex:1;min-width:0;display:flex;align-items:center;gap:10px;font-size:14px;overflow:hidden}
+.acrumb b{white-space:nowrap;font-size:17px}
+.cchip{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--chip-ink);white-space:nowrap}
+.cchip>span{overflow:hidden;text-overflow:ellipsis}
+.abar .asave{flex:none;height:40px!important;min-height:40px!important;padding:0 16px;border-radius:10px!important}
+.addcatpanel{margin:8px 0 0!important;padding:2px 0!important;flex-wrap:wrap;overflow:visible}
+.addcatpanel[hidden]{display:none}
+.addopts.light{border-top:1px solid var(--line);padding-top:10px}
+.addopts.light .pills{gap:8px}
+.addopts.light .pill{flex:0 0 auto;min-height:38px;border-radius:999px;padding:0 14px}
+@media (min-width:760px){.sheet .actions.sfoot.only-save{display:none}}
+@media (max-width:759px){.acrumb b{display:none}.abar .asave{display:none}.abar .rbtn.sm{width:40px;height:40px}}

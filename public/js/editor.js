@@ -365,6 +365,8 @@ function wSync(target) {
   var root = wOf(target), ta = $('#' + target);
   if (!root || !ta) return;
   ta.value = wMd(root);
+  var tp = target === 'ntext' ? document.querySelector('.tpls') : null;
+  if (tp) tp.hidden = !!ta.value.trim(); // les modèles ne sont proposés que sur une page vide
   if (target === 'ntext' && typeof add !== 'undefined' && add && add.read === null) { var rb = $('#addread'); if (rb) rb.checked = hasLink(ta.value); }
 }
 function wInit(target) {

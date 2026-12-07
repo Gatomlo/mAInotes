@@ -211,7 +211,13 @@ var ACTIONS = {
   },
   'rel-pick': function (el) { relSet(el.dataset.nid, el.dataset.pid, function (ids) { return ids.concat([el.dataset.id]); }); },
   'rel-unlink': function (el) { relSet(el.dataset.nid, el.dataset.pid, function (ids) { return ids.filter(function (x) { return x !== el.dataset.id; }); }); },
-  addcat: function (el) { add.notebookId = el.dataset.id; $('#addcat').value = el.dataset.id; $$('[data-a="addcat"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === el)); }); },
+  addcat: function (el) {
+    add.notebookId = el.dataset.id; $('#addcat').value = el.dataset.id;
+    $$('[data-a="addcat"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === el)); });
+    var bt = $('#addcatbtn'), pn = $('#addcatpanel');
+    if (bt) { bt.innerHTML = el.innerHTML.replace(/<small>.*?<\/small>/, '').replace(/\s+$/, '').replace(/^(?!<i |<svg)(.*)$/, '<span>$1</span>') + ' ▾'; bt.setAttribute('aria-expanded', 'false'); if (pn) pn.hidden = true; }
+  },
+  'addcat-open': function (el) { var pn = $('#addcatpanel'); if (!pn) return; pn.hidden = !pn.hidden; el.setAttribute('aria-expanded', String(!pn.hidden)); },
   'rec-start': function () { add.notebookId = $('#addcat').value; startRecording(); },
   'rec-stop': function () { stopRecording(); },
   'rec-discard': function () { if (add.audio) URL.revokeObjectURL(add.audio.url); add.audio = null; renderAdd(); },

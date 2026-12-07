@@ -83,10 +83,24 @@ function renderAdd() {
   // Carnet de destination : pastilles à faire défiler du pouce (la valeur part dans #addcat).
   var cb = function (id, label, cls) { return '<button type="button" class="qchip' + (cls ? ' ' + cls : '') + '" data-a="addcat" data-id="' + id + '" aria-pressed="' + ((add.notebookId || '') === id) + '">' + label + '</button>'; };
   var cats = cb('', I(IC.spark, 15) + 'Choisi par l\'IA', 'ai') + S.notebooks.map(function (c) { return cb(c.id, '<i class="dot"></i>' + esc(c.name) + (st.defaultNotebook === c.id ? ' <small>· défaut</small>' : ''), 'cat-' + c.color); }).join('');
-  var opts = '<div class="addopts"><div class="l">Carnet</div><input type="hidden" id="addcat" value="' + esc(add.notebookId || '') + '"><div class="qchips inline" role="group" aria-label="Carnet de destination">' + cats + '</div>' +
-    '<div class="pills"><label class="pill"><input type="checkbox" id="addread"' + (addReadOn() ? ' checked' : '') + '>' + I(IC.bookmark, 16) + 'À lire plus tard</label>' +
-    (st.trigger.enrich !== 'off' ? '<label class="pill"><input type="checkbox" id="addenrich"' + (add.enrich ? ' checked' : '') + '>' + I(IC.spark, 16) + 'Enrichir</label>' : '') + '</div></div>';
-  openSheet(shead('Nouvelle note') + body + opts + '<div class="actions sfoot">' + modes + go + '</div>', 'Nouvelle note');
+  var light = add.tab === 'text'; // note texte : carnet dans la barre du haut, une seule ligne d'options en bas
+  var curNb = add.notebookId ? S.notebooks.filter(function (c) { return c.id === add.notebookId; })[0] : null;
+  var pills = '<div class="pills"><label class="pill"><input type="checkbox" id="addread"' + (addReadOn() ? ' checked' : '') + '>' + I(IC.bookmark, 16) + 'À lire plus tard</label>' +
+    (st.trigger.enrich !== 'off' ? '<label class="pill"><input type="checkbox" id="addenrich"' + (add.enrich ? ' checked' : '') + '>' + I(IC.spark, 16) + 'Enrichir</label>' : '') + '</div>';
+  var hid = '<input type="hidden" id="addcat" value="' + esc(add.notebookId || '') + '">';
+  var opts = light ? '<div class="addopts light">' + hid + pills + '</div>'
+    : '<div class="addopts"><div class="l">Carnet</div>' + hid + '<div class="qchips inline" role="group" aria-label="Carnet de destination">' + cats + '</div>' + pills + '</div>';
+  var head = shead('Nouvelle note');
+  if (light) {
+    head = '<div class="abar"><div class="acrumb"><b>Nouvelle note</b><button type="button" class="cchip" id="addcatbtn" data-a="addcat-open" aria-expanded="false" aria-controls="addcatpanel" title="Carnet de destination">' +
+      (curNb ? '<i class="dot cat-' + curNb.color + '"></i>' : I(IC.spark, 14)) + '<span id="addcatlbl">' + (curNb ? esc(curNb.name) : 'Choisi par l\'IA') + '</span> ▾</button></div>' +
+      '<button type="button" class="rbtn sm" data-a="addtab" data-id="voice" aria-label="Enregistrer un vocal" title="Enregistrer un vocal">' + I(IC.voice, 22) + '</button>' +
+      '<button type="button" class="rbtn sm" data-a="addtab" data-id="image" aria-label="Ajouter une image" title="Ajouter une image">' + I(IC.image, 22) + '</button>' +
+      '<button type="button" class="btn primary asave" data-a="add-text">' + I(IC.check, 18) + 'Enregistrer</button>' + xbtn() + '</div>' +
+      '<div class="qchips inline addcatpanel" id="addcatpanel" role="group" aria-label="Carnet de destination" hidden>' + cats + '</div>';
+    modes = '';
+  }
+  openSheet(head + body + opts + '<div class="actions sfoot' + (light ? ' only-save' : '') + '">' + modes + go + '</div>', 'Nouvelle note');
   if (add.tab === 'text') $('#sheet').classList.add('addtext'); // pleine largeur sur ordinateur, comme la fiche d'une note
   if (add.tab === 'text') wInit('ntext');
 }

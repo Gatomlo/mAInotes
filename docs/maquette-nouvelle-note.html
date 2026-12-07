@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="fr-BE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquette : nouvelle note allégée</title>
+<style>
+:root{--bg:#EEF2F1;--surface:#fff;--ink:#12201F;--muted:#55625F;--line:#DCE3E1;--line-strong:#AEBBB8;--accent:#0B6E6E;--accent-ink:#fff;--accent-soft:#E1F1F0;--chip:#EEF2F1;--chip-ink:#3E4B49;--blue:#2F5FD0;--amber:#B7791F;--purple:#7C4DCC;--rose:#B8446B}
+*{box-sizing:border-box}
+body{margin:0;background:#cfd8d6;color:var(--ink);font:15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:24px}
+h1{font-size:20px;margin:0 0 4px}
+.lead{color:#33403e;margin:0 0 16px;max-width:880px}
+.tabs{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line-strong);background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.stage{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.cap{font-size:13px;color:#33403e;margin:0 0 8px;font-weight:600}
+/* fenêtre PC */
+.pc{width:min(980px,100%);height:600px;background:var(--surface);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 36px rgba(18,32,31,.25)}
+.phone{width:360px;height:640px;background:var(--surface);border-radius:28px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 36px rgba(18,32,31,.25);border:8px solid #12201F}
+/* barre du haut */
+.bar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.ico{width:40px;height:40px;border:0;background:transparent;border-radius:10px;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer}
+.ico:hover{background:var(--chip);color:var(--ink)}
+.crumb{flex:1;min-width:0;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.crumb b{color:var(--ink)}
+.cchip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;color:var(--chip-ink);cursor:pointer}
+.cchip i{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}
+.save{height:38px;padding:0 16px;border:0;background:var(--accent);color:var(--accent-ink);border-radius:10px;font:inherit;font-weight:700;cursor:pointer}
+/* corps */
+.body{flex:1;overflow:auto;padding:0 clamp(18px,6vw,96px);display:flex;flex-direction:column}
+.phone .body{padding:0 16px}
+.tools{flex:none;display:flex;gap:2px 8px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface)}
+.g{display:flex;gap:2px;padding-right:8px;border-right:1px solid var(--line)}
+.g:last-child{border:0}
+.tools button{height:32px;min-width:32px;border:0;border-radius:8px;background:transparent;font-weight:800;font-size:13px;color:var(--chip-ink);cursor:pointer}
+.tools button:hover{background:var(--chip)}
+.phone .tools{flex-wrap:nowrap;overflow-x:auto}
+.page{flex:1 0 auto;padding:18px 0;min-height:120px}
+.ph{color:var(--muted);font-size:18px}
+.tpl{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tpl button{border:1px dashed var(--line-strong);background:transparent;border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;color:var(--chip-ink);cursor:pointer}
+.tpl button:hover{background:var(--accent-soft);border-style:solid}
+/* bas allégé : une ligne d'options */
+.foot{flex:none;border-top:1px solid var(--line);padding:10px 0 12px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.opt{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font:inherit;font-size:14px;color:var(--chip-ink);cursor:pointer}
+.opt[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.opt.more{border-style:dashed;color:var(--muted)}
+.panel{display:none;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#f8fbfa}
+.open .panel{display:block}
+.row{display:flex;align-items:center;gap:12px;min-height:38px;flex-wrap:wrap}
+.row .k{width:110px;color:var(--muted);font-size:14px}
+.field{height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:14px;background:#fff;color:var(--muted)}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dots .cchip{font-size:13px}
+.hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+.notes{max-width:880px;margin-top:22px;background:#fff;border-radius:14px;padding:16px 20px}
+.notes h2{font-size:15px;margin:0 0 8px}
+.notes ul{margin:0;padding-left:20px}
+.notes li{margin:4px 0}
+.v[hidden]{display:none}
+</style>
+</head>
+<body>
+<h1>Nouvelle note : interface allégée</h1>
+<p class="lead">Même logique que la fiche d'une note retravaillée : on arrive sur la page d'écriture, le carnet et l'enregistrement passent en haut, et le bas se réduit à une ligne d'options discrètes. Cliquez sur les boutons de la maquette pour voir les états.</p>
+
+<div class="tabs" role="group" aria-label="État">
+  <button type="button" data-s="a" aria-pressed="true">Vide (modèles proposés)</button>
+  <button type="button" data-s="b" aria-pressed="false">En train d'écrire</button>
+  <button type="button" data-s="c" aria-pressed="false">Options ouvertes</button>
+</div>
+
+<div class="stage">
+  <div>
+    <p class="cap">Ordinateur</p>
+    <div class="pc" id="pc">
+      <div class="bar">
+        <button class="ico" aria-label="Fermer" title="Fermer">✕</button>
+        <div class="crumb"><b>Nouvelle note</b> <span>·</span> <span class="cchip" title="Carnet"><i></i>✦ Choisi par l'IA ▾</span></div>
+        <button class="ico" aria-label="Dicter" title="Enregistrer un vocal">🎤</button>
+        <button class="ico" aria-label="Image" title="Ajouter une image">🖼</button>
+        <button class="save">✓ Enregistrer</button>
+      </div>
+      <div class="body" data-body>
+        <div class="tools"><div class="g"><button>↶</button></div><div class="g"><button>B</button><button><i>I</i></button><button>S</button><button>&lt;/&gt;</button><button>🔗</button></div><div class="g"><button>H1</button><button>H2</button><button>H3</button><button>•</button><button>1.</button><button>❝</button><button>—</button></div><div class="g"><button>▦</button><button>◫</button><button>☑</button><button>@</button></div></div>
+        <div class="page" data-page></div>
+        <div class="foot" data-foot></div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <p class="cap">Téléphone</p>
+    <div class="phone" id="phone">
+      <div class="bar">
+        <button class="ico" aria-label="Fermer">✕</button>
+        <div class="crumb"><span class="cchip"><i></i>✦ IA ▾</span></div>
+        <button class="ico" aria-label="Dicter">🎤</button>
+        <button class="ico" aria-label="Image">🖼</button>
+      </div>
+      <div class="body" data-body>
+        <div class="tools"><div class="g"><button>↶</button></div><div class="g"><button>B</button><button><i>I</i></button><button>S</button></div><div class="g"><button>H1</button><button>•</button><button>☑</button><button>▦</button><button>◫</button></div></div>
+        <div class="page" data-page></div>
+        <div class="foot" data-foot></div>
+      </div>
+      <div style="padding:10px 16px 14px;border-top:1px solid var(--line)"><button class="save" style="width:100%;height:48px;border-radius:14px">✓ Enregistrer</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <h2>Ce qui change par rapport à aujourd'hui</h2>
+  <ul>
+    <li><b>Haut de page</b> : fermer, carnet (une pastille qui ouvre la liste, « Choisi par l'IA » par défaut), vocal, image et Enregistrer. Sur téléphone, Enregistrer reste en bas, sous le pouce.</li>
+    <li><b>Plus de grande rangée de carnets</b> : elle prenait la moitié de l'écran ; le choix se fait dans la pastille.</li>
+    <li><b>Modèles</b> : visibles seulement tant que la page est vide, puis ils disparaissent.</li>
+    <li><b>Bas de page</b> : une ligne de pastilles (À lire plus tard, Enrichir, Échéance, Tags). « ＋ Options » déplie le détail (date, heure, tags, verrouillage du classement), comme dans la fiche d'une note.</li>
+    <li>Rien ne change dans ce que fait l'enregistrement, l'IA ou le hors connexion : seul l'habillage est modifié.</li>
+  </ul>
+</div>
+
+<script>
+var state = 'a';
+var tpls = '<div class="tpl"><button>Compte rendu</button><button>Liste de courses</button><button>Fiche livre</button><button>Projet</button></div>';
+function foot(open) {
+  return '<div class="' + (open ? 'open' : '') + '"><div class="opts">' +
+    '<button class="opt" aria-pressed="false">🔖 À lire plus tard</button>' +
+    '<button class="opt" aria-pressed="true">✦ Enrichir</button>' +
+    '<button class="opt" aria-pressed="false">📅 Échéance</button>' +
+    '<button class="opt" aria-pressed="false"># Tags</button>' +
+    '<button class="opt more" data-more>' + (open ? '－ Options' : '＋ Options') + '</button></div>' +
+    '<div class="panel">' +
+      '<div class="row"><span class="k">Échéance</span><span class="field">jj / mm / aaaa 📅</span><span class="field">-- : --</span></div>' +
+      '<div class="row"><span class="k">Tags</span><span class="field" style="min-width:200px">Rechercher ou créer un tag…</span></div>' +
+      '<div class="row"><span class="k">Carnet</span><div class="dots"><span class="cchip"><i style="background:var(--accent)"></i>✦ Choisi par l\'IA</span><span class="cchip"><i style="background:var(--blue)"></i>Travail</span><span class="cchip"><i style="background:var(--amber)"></i>Maison</span><span class="cchip"><i style="background:var(--purple)"></i>Idées</span><span class="cchip"><i style="background:var(--rose)"></i>Administratif</span></div></div>' +
+      '<div class="row"><span class="k">Classement</span><span class="field" style="border:0;padding:0">🔒 Verrouiller le carnet choisi</span></div>' +
+    '</div>' +
+    '<div class="hint">Le carnet choisi n\'est jamais modifié par l\'IA. Sans choix, elle classe la note à l\'enregistrement.</div></div>';
+}
+function paint() {
+  document.querySelectorAll('[data-page]').forEach(function (p) {
+    p.innerHTML = state === 'a'
+      ? '<div class="ph">Écrivez librement…</div>' + tpls
+      : '<p style="margin:0 0 .7em;font-size:18px">Réunion avec Marie : valider le budget avant vendredi.</p><ul style="font-size:18px;margin:0;padding-left:22px"><li>Envoyer le devis</li><li>Réserver la salle</li></ul>';
+  });
+  document.querySelectorAll('[data-foot]').forEach(function (f) { f.innerHTML = foot(state === 'c'); });
+  document.querySelectorAll('.tabs button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.s === state)); });
+}
+document.addEventListener('click', function (e) {
+  var t = e.target.closest('.tabs button');
+  if (t) { state = t.dataset.s; paint(); return; }
+  if (e.target.closest('[data-more]')) { state = state === 'c' ? 'b' : 'c'; paint(); return; }
+  var o = e.target.closest('.opt:not(.more)');
+  if (o) o.setAttribute('aria-pressed', String(o.getAttribute('aria-pressed') !== 'true'));
+});
+paint();
+</script>
+</body>
+</html>

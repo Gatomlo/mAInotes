@@ -1,4 +1,4 @@
-var APP_BUILD = 61; // à garder égal à la version de public/sw.js (mainotes-v59) à chaque publication
+var APP_BUILD = 62; // à garder égal à la version de public/sw.js (mainotes-v59) à chaque publication
 /* mAInotes – noyau : accès à l'API, état, synchronisation, file d'envoi hors connexion.
    Tous les chemins sont relatifs : l'app fonctionne à la racine comme sous /mainotes/. */
 'use strict';
@@ -89,7 +89,10 @@ function searchText(n) {
 }
 // Tâches placées dans le texte : une ligne « {{tâche:ID}} » (le texte, la case et la date de la tâche restent dans n.todos).
 var TODO_MARK = /^\{\{tâche:([A-Za-z0-9_-]{6,24})\}\}$/;
-function stripMarks(c) { return String(c || '').replace(/^\s*\{\{tâche:[A-Za-z0-9_-]+\}\}\s*$/gm, '').replace(/\n{3,}/g, '\n\n'); }
+// Colonnes dans le texte : « {{colonnes}} », une ligne « {{|}} » entre deux colonnes, puis « {{/colonnes}} ».
+var COL_OPEN = /^\{\{colonnes\}\}$/, COL_SEP = /^\{\{\|\}\}$/, COL_END = /^\{\{\/colonnes\}\}$/;
+function isColMark(line) { var t = String(line).trim(); return COL_OPEN.test(t) || COL_SEP.test(t) || COL_END.test(t); }
+function stripMarks(c) { return String(c || '').replace(/^\s*(?:\{\{tâche:[A-Za-z0-9_-]+\}\}|\{\{colonnes\}\}|\{\{\|\}\}|\{\{\/colonnes\}\})\s*$/gm, '').replace(/\n{3,}/g, '\n\n'); }
 function inlineIds(content) { var out = []; String(content || '').split('\n').forEach(function (l) { var m = TODO_MARK.exec(l.trim()); if (m) out.push(m[1]); }); return out; }
 function noteTodo(noteId, tid) { var n = noteById(noteId); return n ? (n.todos || []).filter(function (t) { return t.id === tid; })[0] || null : null; }
 function todoAnywhere(tid) { for (var i = 0; i < S.notes.length; i++) { var t = (S.notes[i].todos || []).filter(function (x) { return x.id === tid; })[0]; if (t) return t; } return null; }
@@ -104,7 +107,7 @@ function noteText(n) { return [stripMarks(n.content), n.transcript, n.descriptio
 function tasksOn() { return !S.settings || !S.settings.features || S.settings.features.tasks !== false; }
 function aiOn() { return !S.settings || !S.settings.features || S.settings.features.ai !== false; }
 // Mise en forme simple dans le texte d'une note : « # » titre, « - » liste, « > » citation, « --- » séparateur.
-var BLOCK_RE = /^(\{\{tâche:|#{1,3} |[-*] |\d+\. |> |---$|\|.*\|[ \t]*$)/m;
+var BLOCK_RE = /^(\{\{tâche:|\{\{colonnes\}\}|#{1,3} |[-*] |\d+\. |> |---$|\|.*\|[ \t]*$)/m;
 var TABLE_ROW = /^\s*\|.*\|\s*$/;
 // Mise en forme dans une ligne : **gras**, *italique*, ~~barré~~, `code`, [texte](adresse).
 var INLINE_RE = /\*\*[^*\n]+\*\*|~~[^~\n]+~~|`[^`\n]+`|(?:^|[\s(])\*[^*\s][^*\n]*\*(?=$|[\s.,;:!?)])|\[[^\]\n]+\]\(https?:\/\/[^)\s]+\)/m;
@@ -127,7 +130,7 @@ function richText(text, selfId) {
   var flush = function () { if (para.length) { out += '<p>' + inlineFmt(para.join('\n'), selfId) + '</p>'; para = []; } };
   var closeList = function () { if (list) { out += '</' + list + '>'; list = ''; } };
   var openList = function (kind) { if (list !== kind) { closeList(); out += '<' + kind + ' class="bul">'; list = kind; } };
-  var lines = text.split('\n'), tenv = tableEnv(tableScan(text)), tix = 0;
+  var lines = text.split('\n'), tenv = tableEnv(tableScan(text)), tix = 0, cols = false;
   for (var li = 0; li < lines.length; li++) {
     var line = lines[li], m;
     if (TABLE_NAME.test(line) && TABLE_ROW.test(lines[li + 1] || '')) continue; // le nom s'affiche avec le tableau
@@ -138,6 +141,9 @@ function richText(text, selfId) {
       flush(); closeList(); out += tableHtml(rows, selfId, tenv, tix++);
       continue;
     }
+    if (COL_OPEN.test(line.trim())) { flush(); closeList(); if (cols) out += '</div></div>'; out += '<div class="rcols"><div class="rcol">'; cols = true; continue; }
+    if (COL_SEP.test(line.trim())) { flush(); closeList(); if (cols) out += '</div><div class="rcol">'; continue; }
+    if (COL_END.test(line.trim())) { flush(); closeList(); if (cols) out += '</div></div>'; cols = false; continue; }
     if ((m = TODO_MARK.exec(line.trim()))) { flush(); closeList(); out += taskRowHtml(selfId, m[1]); }
     else if ((m = /^(#{1,3}) (.*)$/.exec(line))) { flush(); closeList(); out += '<h3 class="bh bh' + m[1].length + '">' + inlineFmt(m[2], selfId) + '</h3>'; }
     else if ((m = /^[-*] (.*)$/.exec(line))) { flush(); openList('ul'); out += '<li>' + inlineFmt(m[1], selfId) + '</li>'; }
@@ -148,6 +154,7 @@ function richText(text, selfId) {
     else { closeList(); para.push(line); }
   }
   flush(); closeList();
+  if (cols) out += '</div></div>';
   return out;
 }
 
@@ -258,6 +265,7 @@ function tableEval(grid, hasHead, env, idx) {
 function plainText(text) {
   var lines = String(text || '').split('\n'), out = [], env = tableEnv(tableScan(text)), ti = 0;
   for (var i = 0; i < lines.length; i++) {
+    if (isColMark(lines[i])) continue;
     var tm = TODO_MARK.exec(lines[i].trim());
     if (tm) { var tt = todoAnywhere(tm[1]); if (tt) out.push((tt.done ? '☑ ' : '☐ ') + tt.text); continue; }
     if (TABLE_NAME.test(lines[i]) && TABLE_ROW.test(lines[i + 1] || '')) { out.push(TABLE_NAME.exec(lines[i])[1].trim() + ' :'); continue; }

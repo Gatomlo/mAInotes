@@ -353,7 +353,7 @@ var ACTIONS = {
   }
 };
 // Éditeur « tel qu'on le voit » : si la page éditable existe, les boutons agissent dessus (voir editor.js).
-['blk', 'fmt', 'undo', 'table-ins', 'mention-ins'].forEach(function (k) {
+['blk', 'fmt', 'undo', 'table-ins', 'cols-ins', 'mention-ins'].forEach(function (k) {
   var orig = ACTIONS[k];
   ACTIONS[k] = function (el) {
     var tg = k === 'mention-ins' ? ($('#mbox') && $('#mbox').dataset.target) : el.dataset.target;
@@ -437,6 +437,44 @@ ACTIONS['wt-task-down'] = function (el) { wTaskMove(el.closest('.wtask'), 1); };
 ACTIONS['wt-calc'] = function (el) { wTableDo(el, function (c) { if (c.tagName === 'TD' && c.textContent.charAt(0) !== '=') c.textContent = '=' + c.textContent.replace(/^\s+$/, ''); return c; }); };
 ACTIONS['wt-sort'] = function (el) { wTableDo(el, function (c) { return wTable.sort(c); }); };
 ACTIONS['wt-total'] = function (el) { wTableDo(el, function (c) { return wTable.total(c); }); };
+// Barre des colonnes : agit sur le bloc de colonnes où se trouve le curseur.
+function wColsDo(el, fn) {
+  var tg = el.dataset.target, root = wOf(tg);
+  if (!root) return;
+  var sel = document.getSelection();
+  if (wRange) { sel.removeAllRanges(); sel.addRange(wRange); }
+  var g = wColsOf(root);
+  if (!g) return;
+  var next = fn(g);
+  root.focus();
+  if (next) wPlace(next);
+  wAfter(tg);
+}
+ACTIONS['wc-add'] = function (el) {
+  wColsDo(el, function (g) {
+    if (g.children.length >= 3) { toast('Trois colonnes au plus.'); return null; }
+    var c = document.createElement('div'); c.className = 'wcol'; c.innerHTML = '<p><br></p>'; g.appendChild(c);
+    return c.firstElementChild;
+  });
+};
+ACTIONS['wc-del'] = function (el) {
+  wColsDo(el, function (g) {
+    var last = g.lastElementChild, prev = last.previousElementSibling;
+    if (!prev) return null;
+    var hasText = last.textContent.trim() || last.querySelector('table,.wtask,hr');
+    if (hasText) while (last.firstChild) prev.appendChild(last.firstChild);
+    last.remove();
+    return prev.lastElementChild;
+  });
+};
+ACTIONS['wc-undo'] = function (el) { wColsDo(el, function (g) { var p = g.previousElementSibling; wColsUnwrap(g); return p; }); };
+ACTIONS['wc-rm'] = function (el) {
+  wColsDo(el, function (g) {
+    // les tâches du bloc supprimé sont aussi supprimées de la note
+    Array.prototype.forEach.call(g.querySelectorAll('.wtask'), function (t) { var tid = t.dataset.tid; clearTimeout(wtTimers[tid]); if (noteTodo(curId, tid)) todoCall(curId, 'DELETE', '/' + tid); });
+    var p = g.previousElementSibling || g.nextElementSibling; g.remove(); return p;
+  });
+};
 ACTIONS['wt-del'] = function (el) { wTableDo(el, function (c) { c.closest('table').remove(); return null; }); };
 
 

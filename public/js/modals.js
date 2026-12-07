@@ -581,7 +581,7 @@ function blocksBar(target) {
   var btn = function (kind, label, ico, key, extra) { return '<button type="button" data-a="' + (extra || 'blk') + '" data-id="' + kind + '" data-target="' + target + '" aria-label="' + label + '" title="' + label + (key ? ' (' + key + ')' : '') + '"><span class="bi">' + ico + '</span><span class="bt">' + label + '</span></button>'; };
   var inl = INLINES.map(function (b) { return btn(b[0], b[1], b[2], b[3], 'fmt'); }).join('');
   var blk = BLOCKS.map(function (b) { return btn(b[0], b[2], b[3]); }).join('');
-  var rest = btn('table', 'Tableau', '▦', '', 'table-ins') + (tasksOn() ? btn('task', 'Tâche', '☑', '', 'task-ins') : '') + (linksOn() ? btn('mention', 'Lier une note', '@', '', 'mention-open') : '') + '';
+  var rest = btn('table', 'Tableau', '▦', '', 'table-ins') + btn('2', 'Colonnes', '◫', '', 'cols-ins') + (tasksOn() ? btn('task', 'Tâche', '☑', '', 'task-ins') : '') + (linksOn() ? btn('mention', 'Lier une note', '@', '', 'mention-open') : '') + '';
   var undo = btn('undo', 'Annuler', '↶', 'Ctrl+Z', 'undo');
   return '<div class="btools" role="toolbar" aria-label="Mise en forme" data-target="' + target + '"><div class="bgrp">' + undo + '</div><div class="bgrp">' + inl + '</div><div class="bgrp">' + blk + '</div><div class="bgrp">' + rest + '</div></div>';
 }
@@ -595,7 +595,7 @@ function initPreview(target) {
   box.innerHTML = ta.value.trim() ? previewHtml(ta.value, target === 'd-content' ? curId : null) : '<p class="muted">L\'aperçu apparaît ici.</p>';
 }
 function slashMenu(target) {
-  return '<div class="slashm" id="slashm-' + target + '" hidden role="menu" aria-label="Insérer un bloc">' + BLOCKS.map(function (b) { return '<button type="button" role="menuitem" data-a="blk" data-slash="1" data-id="' + b[0] + '" data-target="' + target + '"><i>' + b[3] + '</i>' + b[2] + '</button>'; }).join('') + '<button type="button" role="menuitem" data-a="table-ins" data-slash="1" data-target="' + target + '"><i>▦</i>Tableau</button>' + (tasksOn() ? '<button type="button" role="menuitem" data-a="task-ins" data-slash="1" data-target="' + target + '"><i>☑</i>Tâche</button>' : '') + (linksOn() ? '<button type="button" role="menuitem" data-a="mention-open" data-slash="1" data-target="' + target + '"><i>@</i>Lier une note</button>' : '') + '</div>' +
+  return '<div class="slashm" id="slashm-' + target + '" hidden role="menu" aria-label="Insérer un bloc">' + BLOCKS.map(function (b) { return '<button type="button" role="menuitem" data-a="blk" data-slash="1" data-id="' + b[0] + '" data-target="' + target + '"><i>' + b[3] + '</i>' + b[2] + '</button>'; }).join('') + '<button type="button" role="menuitem" data-a="table-ins" data-slash="1" data-target="' + target + '"><i>▦</i>Tableau</button><button type="button" role="menuitem" data-a="cols-ins" data-slash="1" data-id="2" data-target="' + target + '"><i>◫</i>2 colonnes</button><button type="button" role="menuitem" data-a="cols-ins" data-slash="1" data-id="3" data-target="' + target + '"><i>▥</i>3 colonnes</button>' + (tasksOn() ? '<button type="button" role="menuitem" data-a="task-ins" data-slash="1" data-target="' + target + '"><i>☑</i>Tâche</button>' : '') + (linksOn() ? '<button type="button" role="menuitem" data-a="mention-open" data-slash="1" data-target="' + target + '"><i>@</i>Lier une note</button>' : '') + '</div>' +
     '';
 }
 // Applique un bloc sur la ligne du curseur (ou le retire s'il y est déjà).

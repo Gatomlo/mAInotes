@@ -941,3 +941,13 @@ body.carmode .sfoot .btn{height:64px!important;min-height:64px!important;font-si
 @media (hover:none){.wtmv{opacity:1}}
 .wtbar .wtfmt{height:34px;border:0;border-radius:8px;background:transparent;color:var(--chip-ink);font:inherit;font-size:13px;font-weight:600;padding:0 6px;max-width:130px}
 .wtbar .wtfmt:hover{background:var(--chip)}
+
+/* Colonnes dans une note (F149) : 2 ou 3 colonnes côte à côte, empilées sur téléphone. */
+.wcols,.rcols{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:14px;margin:.6em 0}
+.wedit .wcol{min-width:0;padding:6px 10px;border:1px dashed var(--line-strong);border-radius:10px}
+.wedit .wcol:focus-within{border-color:var(--accent);border-style:solid}
+.rcol{min-width:0}
+.wcol>:first-child,.rcol>:first-child{margin-top:0}
+.wcol>:last-child,.rcol>:last-child{margin-bottom:0}
+.wcbar button:disabled{opacity:.4}
+@media (max-width:599px){.wcols,.rcols{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:minmax(0,1fr);gap:8px}}

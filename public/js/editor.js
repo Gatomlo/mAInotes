@@ -29,11 +29,14 @@ function wTableHtml(rows, name) {
   }).join('') + '</table>';
 }
 function mdToEditHtml(text) {
-  var lines = String(text || '').split('\n'), out = '', list = '', tname = '';
+  var lines = String(text || '').split('\n'), out = '', list = '', tname = '', cols = false;
   var closeList = function () { if (list) { out += '</' + list + '>'; list = ''; } };
   var openList = function (k) { if (list !== k) { closeList(); out += '<' + k + '>'; list = k; } };
   for (var i = 0; i < lines.length; i++) {
     var line = lines[i], m;
+    if (COL_OPEN.test(line.trim())) { closeList(); if (cols) out += '</div></div>'; out += '<div class="wcols"><div class="wcol">'; cols = true; continue; }
+    if (COL_SEP.test(line.trim())) { closeList(); if (cols) out += '</div><div class="wcol">'; continue; }
+    if (COL_END.test(line.trim())) { closeList(); if (cols) out += '</div></div>'; cols = false; continue; }
     if ((m = TODO_MARK.exec(line.trim()))) { var tdo = noteTodo(curId, m[1]); if (tdo) { closeList(); out += wTaskHtml(m[1], tdo.text, tdo.done); } continue; }
     if (TABLE_NAME.test(line) && TABLE_ROW.test(lines[i + 1] || '')) { tname = TABLE_NAME.exec(line)[1].trim(); continue; }
     if (TABLE_ROW.test(line)) {
@@ -50,6 +53,7 @@ function mdToEditHtml(text) {
     else { closeList(); out += '<p>' + wInline(line) + '</p>'; }
   }
   closeList();
+  if (cols) out += '</div></div>';
   return out || '<p><br></p>';
 }
 
@@ -102,6 +106,15 @@ function wBlockMd(node, lines) {
   if (tag === 'DIV' && node.classList.contains('wtask')) {
     var wtx = node.querySelector('.wttx');
     if (node.dataset.new !== '1' || (wtx && wtx.textContent.trim())) lines.push('{{tâche:' + node.dataset.tid + '}}');
+    return;
+  }
+  if (tag === 'DIV' && node.classList.contains('wcols')) {
+    lines.push('{{colonnes}}');
+    Array.prototype.forEach.call(node.children, function (col, i) {
+      if (i) lines.push('{{|}}');
+      col.childNodes.forEach(function (c) { wBlockMd(c, lines); });
+    });
+    lines.push('{{/colonnes}}');
     return;
   }
   if (tag === 'TABLE') {
@@ -194,6 +207,14 @@ function wCalc(root) {
       });
     });
   });
+}
+// Le bloc de colonnes où se trouve le curseur.
+function wColsOf(root) {
+  var sel = document.getSelection(), n = sel && sel.anchorNode;
+  if (!n) return null;
+  if (n.nodeType === 3) n = n.parentNode;
+  var g = n.closest ? n.closest('.wcols') : null;
+  return g && root.contains(g) ? g : null;
 }
 function wCell(root) {
   var sel = document.getSelection();
@@ -307,7 +328,7 @@ function wOf(target) { return target ? $('#w-' + target) : null; }
 function wFlatten(root) {
   var sel = document.getSelection(), a = sel.anchorNode, ao = sel.anchorOffset, moved = false;
   Array.prototype.slice.call(root.querySelectorAll('p,div')).forEach(function (el) {
-    if (!el.parentNode || el === root) return;
+    if (!el.parentNode || el === root || (el.classList && (el.classList.contains('wcols') || el.classList.contains('wcol')))) return;
     var nested = Array.prototype.some.call(el.children, function (c) { return /^(UL|OL|P|DIV|H[1-3]|TABLE|BLOCKQUOTE|HR)$/.test(c.tagName); });
     if (!nested) return;
     while (el.firstChild) el.parentNode.insertBefore(el.firstChild, el);
@@ -315,14 +336,30 @@ function wFlatten(root) {
   });
   if (moved && a && root.contains(a)) { try { sel.collapse(a, ao); } catch (e) { /* rien */ } }
 }
-function wIsBlockObj(el) { return /^(TABLE|HR)$/.test(el.tagName) || (el.classList && el.classList.contains('wtask')); }
+function wIsBlockObj(el) { return /^(TABLE|HR)$/.test(el.tagName) || (el.classList && (el.classList.contains('wtask') || el.classList.contains('wcols'))); }
 function wEnds(root) {
   wFlatten(root);
   // Un paragraphe avant et après un tableau ou un séparateur : sans lui, le curseur ne peut pas s'y placer.
-  var first = root.firstElementChild, last = root.lastElementChild;
-  if (!first || wIsBlockObj(first)) root.insertAdjacentHTML('afterbegin', '<p><br></p>');
-  last = root.lastElementChild;
-  if (!last || wIsBlockObj(last)) root.insertAdjacentHTML('beforeend', '<p><br></p>');
+  var fix = function (box) {
+    var first = box.firstElementChild, last;
+    if (!first || wIsBlockObj(first)) box.insertAdjacentHTML('afterbegin', '<p><br></p>');
+    last = box.lastElementChild;
+    if (!last || wIsBlockObj(last)) box.insertAdjacentHTML('beforeend', '<p><br></p>');
+  };
+  // Un bloc « colonnes » compte 2 ou 3 colonnes ; s'il n'en reste qu'une (ou aucune), son contenu revient dans la page.
+  Array.prototype.slice.call(root.querySelectorAll('.wcols')).forEach(function (g) {
+    Array.prototype.slice.call(g.childNodes).forEach(function (c) { if (!(c.nodeType === 1 && c.classList.contains('wcol'))) c.remove(); });
+    if (g.children.length < 2) { wColsUnwrap(g); return; }
+    Array.prototype.forEach.call(g.children, fix);
+  });
+  fix(root);
+}
+// Défait un bloc de colonnes : le contenu de chaque colonne se suit dans la page.
+function wColsUnwrap(g) {
+  Array.prototype.slice.call(g.children).forEach(function (col) {
+    while (col.firstChild) g.parentNode.insertBefore(col.firstChild, g);
+  });
+  g.remove();
 }
 function wSync(target) {
   var root = wOf(target), ta = $('#' + target);
@@ -352,8 +389,15 @@ function wInit(target) {
     '<div class="bgrp">' + wb('wt-calc', 'ƒ', 'Calcul', 'Écrire un calcul dans la cellule') + wb('wt-sort', '↕', 'Trier', 'Trier selon cette colonne') + wb('wt-total', 'Σ', 'Total', 'Ajouter une ligne de total') + '<select class="wtfmt" data-target="' + target + '" aria-label="Format de la colonne" title="Format des valeurs de la colonne"><option value="">Format…</option><option value="none">Brut (sans format)</option><option value="n0">Nombre 0 décimale</option><option value="n1">Nombre 1 décimale</option><option value="n2">Nombre 2 décimales</option><option value="pct">Pourcentage %</option><option value="eur">Euro €</option><option value="usd">Dollar $</option><option value="gbp">Livre £</option><option value="chf">Franc suisse CHF</option><option value="unit">Unité (kg, km…)</option><option value="date">Date jj/mm/aaaa</option></select>' + '</div>' +
     '<div class="bgrp danger">' + wb('wt-del', '🗑', 'Supprimer', 'Supprimer le tableau') + '</div>' +
     '<span class="wthint" hidden>Cliquez sur les cellules à utiliser (ou glissez pour une plage), tapez + − * / entre elles, puis quittez la cellule.</span>';
+  var cbar = document.createElement('div');
+  cbar.className = 'wtbar wcbar'; cbar.id = 'wcb-' + target; cbar.hidden = true;
+  cbar.setAttribute('role', 'toolbar'); cbar.setAttribute('aria-label', 'Colonnes');
+  cbar.innerHTML = '<div class="bgrp">' + wb('wc-add', '＋', 'Colonne', 'Ajouter une colonne (3 au plus)') + wb('wc-del', '－', 'Colonne', 'Retirer la dernière colonne (son contenu passe dans la précédente)') + '</div>' +
+    '<div class="bgrp">' + wb('wc-undo', '▤', 'Dissocier', 'Dissocier : remettre le contenu les uns sous les autres') + '</div>' +
+    '<div class="bgrp danger">' + wb('wc-rm', '🗑', 'Supprimer', 'Supprimer les colonnes et leur contenu') + '</div>';
   ta.style.display = 'none';
   ta.parentNode.insertBefore(bar, ta);
+  ta.parentNode.insertBefore(cbar, ta);
   ta.parentNode.insertBefore(d, ta);
   try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { /* rien */ }
   if (ta.hasAttribute('autofocus')) d.focus();
@@ -363,7 +407,7 @@ function wFocusEnd(target) { var d = wOf(target); if (d) { d.focus(); wPlace(d.l
 /* ---------- Mise en forme ---------- */
 function wBlockOf(root) {
   var sel = document.getSelection(), n = sel && sel.anchorNode;
-  while (n && n.parentNode !== root) n = n.parentNode;
+  while (n && n.parentNode !== root && !(n.parentNode && n.parentNode.classList && n.parentNode.classList.contains('wcol'))) n = n.parentNode;
   return n && n.nodeType === 1 ? n : null;
 }
 function wClearSlash(root) {
@@ -429,6 +473,26 @@ var wActs = {
     wPlace(first); if (first) first.focus && first.focus();
     wAfter(tg);
   },
+  'cols-ins': function (el, tg) {
+    var root = wOf(tg);
+    root.focus();
+    if (wInTask()) return;
+    var m = $('#slashm-' + tg); if (m) m.hidden = true;
+    wClearSlash(root);
+    if (wRange && root.contains(wRange.startContainer)) { var s = document.getSelection(); s.removeAllRanges(); s.addRange(wRange); }
+    var b = wBlockOf(root);
+    if (b && b.closest('.wcol')) { toast('Pas de colonnes dans une colonne.'); return; }
+    var n = +el.dataset.id === 3 ? 3 : 2, h = '<div class="wcols">', k;
+    for (k = 0; k < n; k++) h += '<div class="wcol"><p><br></p></div>';
+    h += '</div>';
+    if (b && b.textContent.trim()) b.insertAdjacentHTML('afterend', h); else if (b) b.insertAdjacentHTML('beforebegin', h); else root.insertAdjacentHTML('beforeend', h);
+    wEnds(root);
+    var gs = root.querySelectorAll('.wcols'), g = gs[gs.length - 1];
+    // le bloc inséré est celui qui touche le paragraphe du curseur
+    if (b) { var sib = b.nextElementSibling && b.nextElementSibling.classList.contains('wcols') ? b.nextElementSibling : (b.previousElementSibling && b.previousElementSibling.classList.contains('wcols') ? b.previousElementSibling : null); if (sib) g = sib; }
+    if (g) wPlace(g.firstElementChild.firstElementChild);
+    wAfter(tg);
+  },
   'mention-ins': function (el, tg) {
     var n = noteById(el.dataset.id), root = wOf(tg);
     if (!n || !root) return;
@@ -462,6 +526,14 @@ function wUi(root) {
       var pv = ''; try { pv = wPreview(root, wc); } catch (e) { /* rien */ }
       hint.innerHTML = 'Cliquez sur les cellules à utiliser (ou glissez pour une plage), tapez + − * / entre elles, puis quittez la cellule.' + (pv ? '<br><b>' + esc(pv) + '</b>' : '');
     }
+  }
+  var cb = $('#wcb-' + root.dataset.target), inCol = !!wColsOf(root);
+  if (cb) {
+    cb.hidden = !inCol;
+    var bt2 = bar.previousElementSibling;
+    if (inCol && bt2 && bt2.classList.contains('btools')) cb.style.top = ((parseFloat(getComputedStyle(bt2).top) || 0) + bt2.offsetHeight) + 'px';
+    var addB = cb.querySelector('[data-a="wc-add"]'), g0 = wColsOf(root);
+    if (addB) addB.disabled = !!(g0 && g0.children.length >= 3);
   }
   root.classList.toggle('wf-on', !!wFormulaCell(root));
   // La barre du tableau se colle juste sous la barre de mise en forme quand on défile.
@@ -648,7 +720,7 @@ function wTaskRemove(blk, root) {
 /* ---------- Événements de l'éditeur ---------- */
 document.addEventListener('mousedown', function (e) {
   // Les boutons de mise en forme ne volent pas le curseur de l'éditeur.
-  if (e.target.closest && e.target.closest('.btools button, .slashm button, .wtbar button, .wfm button, .wtask button') && document.querySelector('.wedit')) e.preventDefault();
+  if (e.target.closest && e.target.closest('.btools button, .slashm button, .wtbar button, .wcbar button, .wfm button, .wtask button') && document.querySelector('.wedit')) e.preventDefault();
 });
 /* ---------- Choisir les cellules d'un calcul à la souris ----------
    Dans une cellule « =… » dont le curseur suit un opérateur (=, +, (, ; …), un clic sur une autre cellule insère son adresse ;
@@ -735,6 +807,36 @@ document.addEventListener('focusout', function (e) {
   if (root) wfHide();
   if (root) setTimeout(function () { wCalc(root); wSync(root.dataset.target); }, 0);
 });
+// Les colonnes ne se fusionnent pas par accident : pas de suppression ni de frappe qui chevauche deux colonnes,
+// ni de Retour arrière en tout début de colonne, ni de Suppr en toute fin.
+function wColBox(n, root) { if (n && n.nodeType === 3) n = n.parentNode; var c = n && n.closest ? n.closest('.wcol') : null; return c && root.contains(c) ? c : root; }
+document.addEventListener('beforeinput', function (e) {
+  var root = e.target.closest && e.target.closest('.wedit');
+  if (!root || !root.querySelector('.wcols') || !/^(delete|insert)/.test(e.inputType || '')) return;
+  var sel = document.getSelection();
+  if (!sel.rangeCount) return;
+  var r = sel.getRangeAt(0);
+  if (wColBox(r.startContainer, root) !== wColBox(r.endContainer, root)) e.preventDefault();
+}, true);
+document.addEventListener('beforeinput', function (e) {
+  var root = e.target.closest && e.target.closest('.wedit');
+  if (!root || (e.inputType !== 'deleteContentBackward' && e.inputType !== 'deleteContentForward')) return;
+  var sel = document.getSelection();
+  if (!sel.rangeCount || !sel.isCollapsed) return;
+  var r = sel.getRangeAt(0), col = wColBox(r.startContainer, root);
+  if (col === root) return;
+  var blk = wBlockOf(root);
+  if (!blk) return;
+  var probe = document.createRange();
+  probe.selectNodeContents(col);
+  if (e.inputType === 'deleteContentBackward') {
+    probe.setEnd(r.startContainer, r.startOffset);
+    if (!blk.previousElementSibling && !probe.toString().replace(/[\u200b\s]/g, '') && !/^(UL|OL)$/.test(blk.tagName)) e.preventDefault();
+  } else {
+    probe.setStart(r.startContainer, r.startOffset);
+    if (!blk.nextElementSibling && !probe.toString().replace(/[\u200b\s]/g, '')) e.preventDefault();
+  }
+}, true);
 document.addEventListener('input', function (e) {
   var root = e.target.closest && e.target.closest('.wedit');
   if (!root) return;

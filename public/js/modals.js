@@ -87,6 +87,7 @@ function renderAdd() {
     '<div class="pills"><label class="pill"><input type="checkbox" id="addread"' + (addReadOn() ? ' checked' : '') + '>' + I(IC.bookmark, 16) + 'À lire plus tard</label>' +
     (st.trigger.enrich !== 'off' ? '<label class="pill"><input type="checkbox" id="addenrich"' + (add.enrich ? ' checked' : '') + '>' + I(IC.spark, 16) + 'Enrichir</label>' : '') + '</div></div>';
   openSheet(shead('Nouvelle note') + body + opts + '<div class="actions sfoot">' + modes + go + '</div>', 'Nouvelle note');
+  if (add.tab === 'text') $('#sheet').classList.add('addtext'); // pleine largeur sur ordinateur, comme la fiche d'une note
   if (add.tab === 'text') wInit('ntext');
 }
 // « À lire » : choix explicite, sinon déduit de la présence d'un lien (règle locale, sans IA).

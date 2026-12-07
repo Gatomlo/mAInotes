@@ -393,6 +393,36 @@ function thisSub() {
   if (!pushSupported()) return Promise.resolve(null);
   return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).catch(function () { return null; });
 }
+// À chaque ouverture (session connue) : renvoie l'abonnement de cet appareil au serveur (base restaurée, appareil
+// renouvelé) et le recrée en silence si le navigateur l'a perdu alors que l'autorisation reste accordée, ou si les
+// clés du serveur ont changé. Seulement si l'appareil s'était abonné pour ce compte ; ne demande jamais rien.
+function resyncPush() {
+  try {
+    if (!pushSupported() || Notification.permission !== 'granted' || !S.user) return;
+    var uid = localStorage.getItem('mn-push-uid'), wasOn = uid === String(S.user.id);
+    navigator.serviceWorker.ready.then(function (reg) {
+      return api('GET', 'notify').then(function (n) {
+        var want = b64ToBytes(n.publicKey), replaced = false;
+        return reg.pushManager.getSubscription().then(function (sub) {
+          var have = sub && sub.options && sub.options.applicationServerKey;
+          if (sub && have && (have.byteLength !== want.length || new Uint8Array(have).some(function (b, i) { return b !== want[i]; }))) {
+            replaced = true;
+            return sub.unsubscribe().then(function () { return null; });
+          }
+          return sub;
+        }).then(function (sub) {
+          if (sub) return sub;
+          if (!wasOn && !replaced) return null;
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want });
+        }).then(function (sub) {
+          if (!sub) return;
+          try { localStorage.setItem('mn-push-uid', String(S.user.id)); } catch (e) {}
+          return api('POST', 'notify/subscribe', { subscription: sub.toJSON(), device: (navigator.userAgent.match(/(Edg|Firefox|Chrome|Safari)\//) || [, 'navigateur'])[1] });
+        });
+      });
+    }).catch(function () { /* hors ligne : à la prochaine ouverture */ });
+  } catch (e) { /* stockage indisponible */ }
+}
 function renderNotify() {
   var box = $('#notifybox');
   if (!box) return;
@@ -418,10 +448,11 @@ function notifyEnable() {
       return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(n.publicKey) }); });
     }).then(function (sub) {
       return api('POST', 'notify/subscribe', { subscription: sub.toJSON(), device: (navigator.userAgent.match(/(Edg|Firefox|Chrome|Safari)\//) || [, 'navigateur'])[1] });
-    }).then(function () { toast('Notifications activées sur cet appareil'); renderNotify(); });
+    }).then(function () { try { localStorage.setItem('mn-push-uid', String(S.user.id)); } catch (e) {} toast('Notifications activées sur cet appareil'); renderNotify(); });
   }).catch(function (e) { toast('Activation impossible : ' + (e && e.message || e)); renderNotify(); });
 }
 function notifyDisable() {
+  try { localStorage.removeItem('mn-push-uid'); } catch (e) {}
   thisSub().then(function (sub) {
     if (!sub) return;
     var ep = sub.endpoint;

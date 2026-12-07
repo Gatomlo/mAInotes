@@ -1,6 +1,6 @@
 // Service worker : l'interface s'ouvre sans réseau. L'API n'est jamais mise en cache,
 // sauf les médias déjà consultés (lecture hors connexion).
-const VERSION = 'mainotes-v64';
+const VERSION = 'mainotes-v65';
 // Réseau lent ou muet (signal faible) : passé ce délai, on ouvre la copie locale.
 const NET_TIMEOUT = 3000;
 // Après un délai dépassé, les fichiers suivants partent aussitôt de la copie locale pendant 30 s.
@@ -62,6 +62,15 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'mAInotes', { body: d.body || '', tag: d.tag || 'mainotes', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' }));
+});
+// Le navigateur a renouvelé l'abonnement : on se réabonne et on prévient le serveur (sinon l'app le fera à sa prochaine ouverture).
+self.addEventListener('pushsubscriptionchange', (e) => {
+  e.waitUntil((async () => {
+    const { publicKey } = await (await fetch('api/notify', { credentials: 'same-origin' })).json();
+    const raw = atob((publicKey + '='.repeat((4 - publicKey.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+    const sub = e.newSubscription || await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
+    await fetch('api/notify/subscribe', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription: sub.toJSON(), device: 'renouvelé' }) });
+  })().catch(() => {}));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

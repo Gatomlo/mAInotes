@@ -687,6 +687,7 @@ function boot() {
     if (!st.user) return showAuth('login', st);
     S.user = st.user;
     if (!shown) showApp();
+    resyncPush();
     return sync().then(flushOutbox);
   }, function () {
     // Hors connexion : on reste sur les notes déjà chargées, ou on le signale.

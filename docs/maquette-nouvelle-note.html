@@ -13,10 +13,28 @@ h1{font-size:20px;margin:0 0 4px}
 .tabs{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
 .tabs button{border:1px solid var(--line-strong);background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
 .tabs button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
-.stage{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.stage{display:flex;flex-direction:column;gap:8px}
+.pair{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;margin-bottom:26px}
+.pair .col{flex:1 1 480px;min-width:0}
+.pair.ph .col{flex:0 0 auto}
+.col h3{margin:0 0 8px;font-size:14px}
+.col.before h3{color:#7a3b00}.col.after h3{color:var(--accent)}
+.view-a .before,.view-b .after{display:none}
+.view-a .pair .after,.view-b .pair .before{flex:1 1 480px}
+.old .ttl{flex:1;font-size:20px;font-weight:700}
+.lbl{font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--muted);margin:6px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.big button{height:44px;border:1px solid var(--line-strong);background:#fff;border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
+.sfoot{display:flex;gap:8px;align-items:center;padding:10px 0 4px;border-top:1px solid var(--line);margin-top:8px}
+.round{width:52px;height:52px;flex:none;border-radius:50%;border:0;background:var(--chip);font-size:20px}
+.sfoot .save{flex:1;height:52px;border-radius:26px}
+.mchip{border:1px solid var(--line-strong);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:14px}
+.cc{border:0;background:var(--chip);border-radius:999px;padding:9px 14px;font:inherit;font-weight:600;font-size:14px}
+.cc.on{background:var(--accent);color:#fff}
 .cap{font-size:13px;color:#33403e;margin:0 0 8px;font-weight:600}
 /* fenêtre PC */
-.pc{width:min(980px,100%);height:600px;background:var(--surface);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 36px rgba(18,32,31,.25)}
+.pc{width:100%;height:620px;background:var(--surface);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 36px rgba(18,32,31,.25)}
 .phone{width:360px;height:640px;background:var(--surface);border-radius:28px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 36px rgba(18,32,31,.25);border:8px solid #12201F}
 /* barre du haut */
 .bar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line)}
@@ -66,6 +84,11 @@ h1{font-size:20px;margin:0 0 4px}
 <h1>Nouvelle note : interface allégée</h1>
 <p class="lead">Même logique que la fiche d'une note retravaillée : on arrive sur la page d'écriture, le carnet et l'enregistrement passent en haut, et le bas se réduit à une ligne d'options discrètes. Cliquez sur les boutons de la maquette pour voir les états.</p>
 
+<div class="tabs" role="group" aria-label="Affichage" id="views">
+  <button type="button" data-v="" aria-pressed="true">Côte à côte</button>
+  <button type="button" data-v="view-a" aria-pressed="false">Avant seulement</button>
+  <button type="button" data-v="view-b" aria-pressed="false">Après seulement</button>
+</div>
 <div class="tabs" role="group" aria-label="État">
   <button type="button" data-s="a" aria-pressed="true">Vide (modèles proposés)</button>
   <button type="button" data-s="b" aria-pressed="false">En train d'écrire</button>
@@ -73,8 +96,17 @@ h1{font-size:20px;margin:0 0 4px}
 </div>
 
 <div class="stage">
-  <div>
-    <p class="cap">Ordinateur</p>
+  <div class="pair">
+    <div class="col before"><h3>Avant (actuel) · ordinateur</h3><div class="pc old">
+      <div class="bar"><span class="ttl">Nouvelle note</span><button class="ico" aria-label="Fermer">✕</button></div>
+      <div class="body" data-body>
+        <div class="tpl" data-tpl-old style="margin:12px 0 4px"><span style="align-self:center">Modèle</span><button>Compte rendu</button><button>Liste de courses</button><button>Fiche livre</button><button>Projet</button></div>
+        <div class="tools"><div class="g"><button>↶</button></div><div class="g"><button>B</button><button><i>I</i></button><button>S</button><button>&lt;/&gt;</button><button>🔗</button></div><div class="g"><button>H1</button><button>H2</button><button>H3</button><button>•</button><button>1.</button><button>❝</button><button>—</button></div><div class="g"><button>▦</button><button>◫</button><button>☑</button><button>@</button></div></div>
+        <div class="page" data-page></div>
+        <div class="foot" data-foot-old></div>
+      </div>
+    </div></div>
+    <div class="col after"><h3>Après (proposition) · ordinateur</h3>
     <div class="pc" id="pc">
       <div class="bar">
         <button class="ico" aria-label="Fermer" title="Fermer">✕</button>
@@ -89,10 +121,19 @@ h1{font-size:20px;margin:0 0 4px}
         <div class="foot" data-foot></div>
       </div>
     </div>
+    </div>
   </div>
-
-  <div>
-    <p class="cap">Téléphone</p>
+  <div class="pair ph">
+    <div class="col before"><h3>Avant · téléphone</h3><div class="phone old">
+      <div class="bar"><span class="ttl">Nouvelle note</span><button class="ico" aria-label="Fermer">✕</button></div>
+      <div class="body" data-body>
+        <div class="tpl" data-tpl-old style="margin:12px 0 4px"><span style="align-self:center">Modèle</span><button>Compte rendu</button><button>Liste de courses</button><button>Fiche livre</button><button>Projet</button></div>
+        <div class="tools"><div class="g"><button>↶</button></div><div class="g"><button>B</button><button><i>I</i></button><button>S</button></div><div class="g"><button>H1</button><button>•</button><button>☑</button><button>▦</button><button>◫</button></div></div>
+        <div class="page" data-page></div>
+        <div class="foot" data-foot-old></div>
+      </div>
+    </div></div>
+    <div class="col after"><h3>Après · téléphone</h3>
     <div class="phone" id="phone">
       <div class="bar">
         <button class="ico" aria-label="Fermer">✕</button>
@@ -106,6 +147,7 @@ h1{font-size:20px;margin:0 0 4px}
         <div class="foot" data-foot></div>
       </div>
       <div style="padding:10px 16px 14px;border-top:1px solid var(--line)"><button class="save" style="width:100%;height:48px;border-radius:14px">✓ Enregistrer</button></div>
+    </div>
     </div>
   </div>
 </div>
@@ -139,17 +181,25 @@ function foot(open) {
     '</div>' +
     '<div class="hint">Le carnet choisi n\'est jamais modifié par l\'IA. Sans choix, elle classe la note à l\'enregistrement.</div></div>';
 }
+function oldFoot() {
+  return '<div class="lbl">CARNET</div><div class="chips"><span class="cc on">✦ Choisi par l\'IA</span><span class="cc">Travail</span><span class="cc">Maison</span><span class="cc">Idées</span><span class="cc">Administratif</span></div>' +
+    '<div class="big"><button>🔖 À lire plus tard</button><button>✦ Enrichir</button></div>' +
+    '<div class="sfoot"><button class="round">🎤</button><button class="round">🖼</button><button class="save">✓ Enregistrer</button></div>';
+}
 function paint() {
+  document.querySelectorAll('[data-foot-old]').forEach(function (f) { f.innerHTML = oldFoot(); });
   document.querySelectorAll('[data-page]').forEach(function (p) {
     p.innerHTML = state === 'a'
       ? '<div class="ph">Écrivez librement…</div>' + tpls
       : '<p style="margin:0 0 .7em;font-size:18px">Réunion avec Marie : valider le budget avant vendredi.</p><ul style="font-size:18px;margin:0;padding-left:22px"><li>Envoyer le devis</li><li>Réserver la salle</li></ul>';
   });
   document.querySelectorAll('[data-foot]').forEach(function (f) { f.innerHTML = foot(state === 'c'); });
-  document.querySelectorAll('.tabs button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.s === state)); });
+  document.querySelectorAll('.tabs:not(#views) button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.s === state)); });
 }
 document.addEventListener('click', function (e) {
-  var t = e.target.closest('.tabs button');
+  var v = e.target.closest('#views button');
+  if (v) { document.body.className = v.dataset.v; document.querySelectorAll('#views button').forEach(function (b) { b.setAttribute('aria-pressed', String(b === v)); }); return; }
+  var t = e.target.closest('.tabs:not(#views) button');
   if (t) { state = t.dataset.s; paint(); return; }
   if (e.target.closest('[data-more]')) { state = state === 'c' ? 'b' : 'c'; paint(); return; }
   var o = e.target.closest('.opt:not(.more)');

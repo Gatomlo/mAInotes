@@ -919,7 +919,7 @@ body.carmode .sfoot .btn{height:64px!important;min-height:64px!important;font-si
 .wtbar .bi{font-weight:800}
 .wtbar .bt{font-weight:500}
 .wtbar .danger button{color:var(--danger,#b3261e)}
-@media (max-width:759px){.wtbar button{height:44px;min-width:44px}.wtbar .bt{display:none}.wtbar .bgrp{flex-wrap:nowrap}}
+@media (max-width:759px){.wtbar button{height:44px;min-width:44px}.wtbar .bt{display:none}.wtbar:not(.wcbar) .bgrp:first-child .bt{display:inline;font-size:11px}.wtbar:not(.wcbar) .bgrp:first-child button{flex-direction:column;gap:0;height:52px;padding:0 6px}.wtbar .bgrp{flex-wrap:nowrap}}
 /* Carnet et tags : les deux champs sur la même ligne ; les tags choisis s'affichent sous le champ. */
 .ngrid{align-items:start}
 .ngrid .sel:empty{display:none}

@@ -318,6 +318,11 @@ var wTable = {
     return c.parentNode.cells[Math.min(i, c.parentNode.cells.length - 1)];
   }
 };
+function wSnapPush(root, before) {
+  if (before === root.innerHTML) return;
+  (root._snaps = root._snaps || []).push({ before: before, after: root.innerHTML });
+  if (root._snaps.length > 30) root._snaps.shift();
+}
 function wPlace(el) { if (!el) return; var r = document.createRange(); r.selectNodeContents(el); r.collapse(false); var s = document.getSelection(); s.removeAllRanges(); s.addRange(r); }
 function wSelectAll(el) { var r = document.createRange(); r.selectNodeContents(el); var s = document.getSelection(); s.removeAllRanges(); s.addRange(r); }
 
@@ -387,7 +392,7 @@ function wInit(target) {
   bar.className = 'wtbar'; bar.id = 'wtb-' + target; bar.hidden = true;
   bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Tableau');
   var wb = function (a, ico, label, title) { return '<button type="button" data-a="' + a + '" data-target="' + target + '" aria-label="' + (title || label) + '" title="' + (title || label) + '"><span class="bi">' + ico + '</span><span class="bt">' + label + '</span></button>'; };
-  bar.innerHTML = '<div class="bgrp">' + wb('wt-row', '＋', 'Ligne', 'Ajouter une ligne') + wb('wt-col', '＋', 'Colonne', 'Ajouter une colonne') + wb('wt-delrow', '－', 'Ligne', 'Supprimer la ligne') + wb('wt-delcol', '－', 'Colonne', 'Supprimer la colonne') + '</div>' +
+  bar.innerHTML = '<div class="bgrp">' + wb('wt-row', '＋═', 'Ligne', 'Ajouter une ligne') + wb('wt-col', '＋║', 'Colonne', 'Ajouter une colonne') + wb('wt-delrow', '－═', 'Ligne', 'Supprimer la ligne') + wb('wt-delcol', '－║', 'Colonne', 'Supprimer la colonne') + '</div>' +
     '<div class="bgrp">' + wb('wt-calc', 'ƒ', 'Calcul', 'Écrire un calcul dans la cellule') + wb('wt-sort', '↕', 'Trier', 'Trier selon cette colonne') + wb('wt-total', 'Σ', 'Total', 'Ajouter une ligne de total') + '<select class="wtfmt" data-target="' + target + '" aria-label="Format de la colonne" title="Format des valeurs de la colonne"><option value="">Format…</option><option value="none">Brut (sans format)</option><option value="n0">Nombre 0 décimale</option><option value="n1">Nombre 1 décimale</option><option value="n2">Nombre 2 décimales</option><option value="pct">Pourcentage %</option><option value="eur">Euro €</option><option value="usd">Dollar $</option><option value="gbp">Livre £</option><option value="chf">Franc suisse CHF</option><option value="unit">Unité (kg, km…)</option><option value="date">Date jj/mm/aaaa</option></select>' + '</div>' +
     '<div class="bgrp danger">' + wb('wt-del', '🗑', 'Supprimer', 'Supprimer le tableau') + '</div>' +
     '<span class="wthint" hidden>Cliquez sur les cellules à utiliser (ou glissez pour une plage), tapez + − * / entre elles, puis quittez la cellule.</span>';
@@ -437,7 +442,13 @@ var wActs = {
   undo: function (el, tg) {
     var root = wOf(tg);
     root.focus();
-    document.execCommand('undo');
+    // Une action de tableau/colonnes (ajout, suppression…) n'est pas connue du navigateur : on la défait nous-mêmes.
+    var sn = root._snaps && root._snaps[root._snaps.length - 1];
+    if (sn && root.innerHTML === sn.after) {
+      root._snaps.pop();
+      root.innerHTML = sn.before;
+      wPlace(root.querySelector('td,th') || root);
+    } else document.execCommand('undo');
     wAfter(tg);
   },
   fmt: function (el, tg) {

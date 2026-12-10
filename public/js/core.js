@@ -1,4 +1,4 @@
-var APP_BUILD = 64; // à garder égal à la version de public/sw.js (mainotes-v59) à chaque publication
+var APP_BUILD = 66; // à garder égal à la version de public/sw.js (mainotes-v59) à chaque publication
 /* mAInotes – noyau : accès à l'API, état, synchronisation, file d'envoi hors connexion.
    Tous les chemins sont relatifs : l'app fonctionne à la racine comme sous /mainotes/. */
 'use strict';

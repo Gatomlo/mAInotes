@@ -383,10 +383,12 @@ function wTableDo(el, fn) {
   if (wRange) { sel.removeAllRanges(); sel.addRange(wRange); }
   c = wCell(root);
   if (!c) return;
+  var before = root.innerHTML;
   var next = fn(c);
   root.focus();
   if (next) wPlace(next);
   wAfter(tg);
+  wSnapPush(root, before);
 }
 ACTIONS['task-ins'] = function (el) { if (wOf(el.dataset.target)) wTask(el.dataset.target); else openTaskForm(el.dataset.target); };
 ACTIONS['atodo-add'] = function () {
@@ -451,10 +453,12 @@ function wColsDo(el, fn) {
   if (wRange) { sel.removeAllRanges(); sel.addRange(wRange); }
   var g = wColsOf(root);
   if (!g) return;
+  var before = root.innerHTML;
   var next = fn(g);
   root.focus();
   if (next) wPlace(next);
   wAfter(tg);
+  wSnapPush(root, before);
 }
 ACTIONS['wc-add'] = function (el) {
   wColsDo(el, function (g) {
